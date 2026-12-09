@@ -6,6 +6,7 @@ import {
   validateCampaignPayload,
   type CampaignInputPayload,
 } from "@/lib/campaign-validation";
+import { sanitizeDatabaseError } from "@/lib/db-errors";
 import { isValidUuid } from "@/lib/influencer-validation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -56,7 +57,12 @@ export async function createCampaignAction(
     if (brandError || !brand) {
       return {
         success: false,
-        error: brandError?.message || "Selected brand workspace was not found.",
+        error: brandError
+          ? sanitizeDatabaseError(
+              brandError,
+              "Unable to verify selected brand workspace."
+            )
+          : "Selected brand workspace was not found.",
       };
     }
 
@@ -78,7 +84,7 @@ export async function createCampaignAction(
     if (insertError || !created) {
       return {
         success: false,
-        error: insertError?.message || "Failed to create campaign.",
+        error: sanitizeDatabaseError(insertError, "Failed to create campaign."),
       };
     }
 
@@ -87,7 +93,7 @@ export async function createCampaignAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Failed to create campaign.",
+      error: sanitizeDatabaseError(err, "Failed to create campaign."),
     };
   }
 }
@@ -130,7 +136,9 @@ export async function updateCampaignAction(
     if (fetchError || !existing) {
       return {
         success: false,
-        error: fetchError?.message || "Campaign not found in your organization.",
+        error: fetchError
+          ? sanitizeDatabaseError(fetchError, "Unable to load campaign.")
+          : "Campaign not found in your organization.",
       };
     }
 
@@ -156,7 +164,10 @@ export async function updateCampaignAction(
       .eq("organization_id", session.organizationId);
 
     if (updateError) {
-      return { success: false, error: updateError.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(updateError, "Failed to update campaign."),
+      };
     }
 
     revalidateCampaignRoutes();
@@ -164,7 +175,7 @@ export async function updateCampaignAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Failed to update campaign.",
+      error: sanitizeDatabaseError(err, "Failed to update campaign."),
     };
   }
 }
@@ -197,7 +208,10 @@ export async function deleteCampaignAction(
       .eq("organization_id", session.organizationId);
 
     if (deleteError) {
-      return { success: false, error: deleteError.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(deleteError, "Failed to delete campaign."),
+      };
     }
 
     revalidateCampaignRoutes();
@@ -205,7 +219,7 @@ export async function deleteCampaignAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Failed to delete campaign.",
+      error: sanitizeDatabaseError(err, "Failed to delete campaign."),
     };
   }
 }

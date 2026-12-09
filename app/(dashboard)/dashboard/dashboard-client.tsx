@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   CalendarClock,
   Sparkles,
-  ArrowRight,
   Building2,
   Layers,
   Loader2,
@@ -26,7 +25,6 @@ import { PipelineBreakdown } from "@/components/dashboard/pipeline-breakdown";
 import { PerformanceAnalytics } from "@/components/dashboard/performance-analytics";
 import { FollowUpPanel } from "@/components/dashboard/follow-up-panel";
 import { ActivityFeed } from "@/components/dashboard/activity-feed";
-import { CampaignSummary } from "@/components/dashboard/campaign-summary";
 import type { DashboardAnalyticsSnapshot, DashboardMetric } from "@/types";
 
 interface DashboardClientProps {
@@ -178,7 +176,7 @@ export function DashboardClient({ snapshot, error }: DashboardClientProps) {
             </Badge>
             {isSwitching && (
               <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <Loader2 className="size-3.5 animate-spin text-foreground" />
                 <span>Updating dashboard…</span>
               </span>
             )}
@@ -236,15 +234,15 @@ export function DashboardClient({ snapshot, error }: DashboardClientProps) {
                 aria-selected={snapshot.scopeMode === "brand"}
                 disabled={isSwitching}
                 onClick={() => navigateScope("brand")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                   snapshot.scopeMode === "brand"
-                    ? "bg-background text-foreground shadow-xs"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Building2 className="size-3.5 text-primary" />
+                <Building2 className="size-3.5" />
                 <span>{activeBrand.name}</span>
-                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
                   {activeBrandOutreachCount}
                 </span>
               </button>
@@ -256,15 +254,15 @@ export function DashboardClient({ snapshot, error }: DashboardClientProps) {
               aria-selected={snapshot.scopeMode === "all"}
               disabled={isSwitching}
               onClick={() => navigateScope("all")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 snapshot.scopeMode === "all"
-                  ? "bg-background text-foreground shadow-xs"
+                  ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Layers className="size-3.5 text-primary" />
+              <Layers className="size-3.5" />
               <span>All Brands</span>
-              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+              <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
                 {snapshot.totalActiveOutreachAcrossBrands}
               </span>
             </button>
@@ -322,54 +320,6 @@ export function DashboardClient({ snapshot, error }: DashboardClientProps) {
             activities={snapshot.recentActivity}
             scopeMode={snapshot.scopeMode}
           />
-        </div>
-
-        {/* 7. Campaigns & AI Studio Callout */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <CampaignSummary campaigns={snapshot.campaignPerformance} />
-          </div>
-
-          <Card className="lg:col-span-5 border-border/80 bg-gradient-to-br from-card to-muted/40 shadow-xs flex flex-col justify-between">
-            <CardContent className="p-6 flex flex-col justify-between gap-4 h-full">
-              <div className="flex items-start gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-                  <Sparkles className="size-5" />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    AI Message Personalization Studio
-                  </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Generate privacy-minimized, grounded Instagram pitches with
-                    Google Gemini (primary) and Groq fallback, then approve and
-                    record manual dispatch in Outreach.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-3 border-t border-border/50 text-xs">
-                <span className="text-muted-foreground font-mono">
-                  {snapshot.aiGenerationsCount} AI{" "}
-                  {snapshot.aiGenerationsCount === 1
-                    ? "generation"
-                    : "generations"}{" "}
-                  logged
-                </span>
-                <Link
-                  href="/ai-studio"
-                  className={buttonVariants({
-                    variant: "default",
-                    size: "sm",
-                    className: "shrink-0 gap-1.5 text-xs h-8",
-                  })}
-                >
-                  <span>Open Studio</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>

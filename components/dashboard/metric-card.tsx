@@ -27,7 +27,7 @@ export function MetricCard({ metric, icon: Icon, className }: MetricCardProps) {
             {metric.label}
           </span>
           {Icon && (
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-2xs">
               <Icon className="size-4" />
             </div>
           )}

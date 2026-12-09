@@ -33,42 +33,21 @@ export interface ShowcaseInfluencer {
 
 interface InfluencerDirectoryProps {
   influencers: ShowcaseInfluencer[];
+  brandNames?: string[];
 }
 
 function getBrandBadgeDetails(brandName: string) {
-  const norm = (brandName || "").toLowerCase();
-  if (norm.includes("glamor")) {
-    return {
-      label: "LA GLAMOR",
-      badgeClass:
-        "border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-300",
-      avatarGradient: "from-pink-500 to-rose-600",
-      borderAccent: "hover:border-pink-500/40",
-    };
-  }
-  if (norm.includes("nukh")) {
-    return {
-      label: "Nukh",
-      badgeClass:
-        "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-      avatarGradient: "from-amber-500 to-orange-600",
-      borderAccent: "hover:border-amber-500/40",
-    };
-  }
-  if (norm.includes("rinks")) {
-    return {
-      label: "Rinks",
-      badgeClass:
-        "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
-      avatarGradient: "from-blue-500 to-cyan-600",
-      borderAccent: "hover:border-blue-500/40",
-    };
-  }
+  const label = brandName || "Unassigned";
+  const isUnassigned = label.toLowerCase() === "unassigned";
   return {
-    label: brandName || "Unassigned",
-    badgeClass: "border-border/80 bg-muted/40 text-muted-foreground",
-    avatarGradient: "from-zinc-500 to-zinc-700",
-    borderAccent: "hover:border-primary/40",
+    label,
+    badgeClass: isUnassigned
+      ? "border-border bg-muted text-muted-foreground"
+      : "border-foreground/20 bg-primary/20 text-foreground font-semibold",
+    avatarClass: isUnassigned
+      ? "bg-muted text-muted-foreground"
+      : "bg-primary text-primary-foreground",
+    borderAccent: "hover:border-foreground/40",
   };
 }
 
@@ -81,6 +60,7 @@ function getInitials(name: string): string {
 
 export function InfluencerDirectory({
   influencers = [],
+  brandNames = [],
 }: InfluencerDirectoryProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
@@ -89,16 +69,13 @@ export function InfluencerDirectory({
 
   // Available brand tabs
   const brandsList = useMemo(() => {
-    const defaultBrands = ["LA GLAMOR", "Nukh", "Rinks"];
     const foundBrands = Array.from(
       new Set(
         influencers.map((inf) => inf.brand_name).filter(Boolean)
       )
     );
-    // Combine unique brands, prioritizing standard ones first
-    const combined = Array.from(new Set([...defaultBrands, ...foundBrands]));
-    return combined;
-  }, [influencers]);
+    return Array.from(new Set([...brandNames, ...foundBrands]));
+  }, [influencers, brandNames]);
 
   // Brand count map
   const brandCounts = useMemo(() => {
@@ -311,14 +288,14 @@ export function InfluencerDirectory({
                       <div className="flex items-center gap-3 min-w-0">
                         {/* Avatar */}
                         <div
-                          className={`size-10 shrink-0 rounded-full bg-linear-to-br ${brandDetails.avatarGradient} flex items-center justify-center text-white font-bold text-xs shadow-xs ring-2 ring-background`}
+                          className={`size-10 shrink-0 rounded-full ${brandDetails.avatarClass} flex items-center justify-center font-bold text-xs shadow-xs ring-2 ring-background`}
                         >
                           {getInitials(inf.name)}
                         </div>
 
                         {/* Name & Handle */}
                         <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                          <span className="text-sm font-semibold text-foreground truncate transition-colors">
                             {inf.name}
                           </span>
                           <span className="text-xs font-mono text-muted-foreground truncate">
@@ -352,7 +329,7 @@ export function InfluencerDirectory({
                         href={profileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 hover:underline transition-colors focus:outline-none"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline transition-colors focus:outline-none"
                       >
                         <span>Open Profile</span>
                         <ExternalLink className="size-3" />

@@ -126,7 +126,7 @@ export function BrandSelector({ className }: BrandSelectorProps) {
                       </span>
                     </div>
                   </div>
-                  {isSelected && <Check className="size-3.5 shrink-0 text-primary" />}
+                  {isSelected && <Check className="size-3.5 shrink-0 text-foreground" />}
                 </button>
               );
             })}

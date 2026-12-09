@@ -7,6 +7,7 @@ import {
   isValidAiTone,
   parseStructuredGenerationOutput,
   sanitizeAdditionalFocus,
+  sanitizeCustomMessage,
 } from "@/lib/ai/prompt-builder";
 import {
   AiProviderError,
@@ -14,6 +15,7 @@ import {
   isAiProviderSelection,
   resolveSupportedModel,
 } from "@/lib/ai/providers";
+import { sanitizeDatabaseError } from "@/lib/db-errors";
 import { isValidUuid } from "@/lib/influencer-validation";
 import { isOutreachMessageType } from "@/lib/outreach-validation";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +41,7 @@ export interface GenerateAiOutreachInput {
   provider?: AiProviderSelection;
   model?: string | null;
   additionalFocus?: string | null;
+  customMessage?: string | null;
 }
 
 export interface GenerateAiOutreachResult {
@@ -190,6 +193,11 @@ export async function generateAiOutreachAction(
     return { success: false, error: focusCheck.error };
   }
 
+  const customMessageCheck = sanitizeCustomMessage(input.customMessage);
+  if (!customMessageCheck.ok) {
+    return { success: false, error: customMessageCheck.error };
+  }
+
   try {
     const supabase = await createClient();
 
@@ -221,7 +229,13 @@ export async function generateAiOutreachAction(
     ]);
 
     if (brandRes.error) {
-      return { success: false, error: brandRes.error.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(
+          brandRes.error,
+          "Unable to load brand workspace."
+        ),
+      };
     }
     if (!brandRes.data) {
       return {
@@ -231,7 +245,13 @@ export async function generateAiOutreachAction(
     }
 
     if (influencerRes.error) {
-      return { success: false, error: influencerRes.error.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(
+          influencerRes.error,
+          "Unable to load influencer profile."
+        ),
+      };
     }
     if (!influencerRes.data) {
       return {
@@ -241,7 +261,13 @@ export async function generateAiOutreachAction(
     }
 
     if (relRes.error) {
-      return { success: false, error: relRes.error.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(
+          relRes.error,
+          "Unable to verify brand-influencer association."
+        ),
+      };
     }
     if (!relRes.data || relRes.data.status === "archived") {
       return {
@@ -261,7 +287,13 @@ export async function generateAiOutreachAction(
       .maybeSingle<OutreachRow>();
 
     if (outreachError) {
-      return { success: false, error: outreachError.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(
+          outreachError,
+          "Unable to load baseline outreach record."
+        ),
+      };
     }
     if (!outreachRow) {
       return {
@@ -287,7 +319,10 @@ export async function generateAiOutreachAction(
         .maybeSingle<CampaignRow>();
 
       if (campError) {
-        return { success: false, error: campError.message };
+        return {
+          success: false,
+          error: sanitizeDatabaseError(campError, "Unable to load campaign context."),
+        };
       }
       if (!campRow || campRow.brand_id !== brandRes.data.id) {
         return {
@@ -314,7 +349,13 @@ export async function generateAiOutreachAction(
       .returns<PriorMessageRow[]>();
 
     if (priorError) {
-      return { success: false, error: priorError.message };
+      return {
+        success: false,
+        error: sanitizeDatabaseError(
+          priorError,
+          "Unable to load prior outreach messages."
+        ),
+      };
     }
 
     // 2. Construct privacy-minimized prompt (no email, phone, private notes, or credentials)
@@ -352,6 +393,7 @@ export async function generateAiOutreachAction(
       messageType: input.messageType,
       tone: input.tone,
       additionalFocus: focusCheck.data,
+      customMessage: customMessageCheck.data,
     });
 
     // 3. Call server-side provider routing (Gemini primary -> Groq fallback)
@@ -406,9 +448,10 @@ export async function generateAiOutreachAction(
     if (insertError || !savedGen) {
       return {
         success: false,
-        error:
-          insertError?.message ||
-          "Generated pitch could not be saved to ai_generations.",
+        error: sanitizeDatabaseError(
+          insertError,
+          "Generated pitch could not be saved."
+        ),
       };
     }
 
@@ -509,7 +552,11 @@ export async function fetchAiCreatorMessagesAction(
       >();
 
     if (error) {
-      return { success: false, messages: [], error: error.message };
+      return {
+        success: false,
+        messages: [],
+        error: sanitizeDatabaseError(error, "Failed to load outreach drafts."),
+      };
     }
 
     return {

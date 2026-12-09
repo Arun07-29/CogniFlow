@@ -52,7 +52,7 @@ export function ActivityFeed({
         </div>
         <Link
           href={outreachHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
         >
           Pipeline
           <ArrowUpRight className="size-3" />
@@ -81,7 +81,7 @@ export function ActivityFeed({
               className="flex flex-wrap items-center justify-between gap-2 p-4 transition-colors hover:bg-muted/30"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-xs">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-xs">
                   {item.influencerName.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="flex flex-col min-w-0">

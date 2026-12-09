@@ -13,46 +13,33 @@ import {
   Loader2,
   Camera,
   ExternalLink,
-  ShieldCheck,
-  Send,
-  Lock,
   Search,
-  Info,
   History,
-  Cpu,
   ArrowRight,
-  AlertTriangle,
   Shield,
   Users,
+  MessageSquareQuote,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/layout/workspace-provider";
 import { AI_TONE_OPTIONS } from "@/lib/ai/prompt-builder";
-import {
-  fetchAiCreatorMessagesAction,
-  generateAiOutreachAction,
-} from "@/lib/actions/ai-studio";
-import {
-  approveOutreachMessageAction,
-  createOutreachDraftAction,
-  recordManuallySentMessageAction,
-  updateOutreachDraftAction,
-} from "@/lib/actions/outreach";
-import {
-  MessageStateBadge,
-  OutreachStatusBadge,
-} from "../outreach/outreach-status-badge";
+import { generateAiOutreachAction } from "@/lib/actions/ai-studio";
+import { createOutreachDraftAction } from "@/lib/actions/outreach";
+import { OutreachStatusBadge } from "../outreach/outreach-status-badge";
 import type {
   AiGenerationHistoryRecord,
   AiMessageTone,
   AiProviderAvailability,
-  AiProviderId,
-  AiProviderSelection,
   AiStudioCreatorOption,
   OutreachCampaignSummary,
-  OutreachMessageRecord,
   OutreachMessageType,
 } from "@/types";
 
@@ -81,19 +68,32 @@ function formatTimestamp(iso: string): string {
   });
 }
 
-function formatFallbackReason(reason: string | null | undefined): string {
-  switch (reason) {
-    case "rate_limited":
-      return "HTTP 429 rate limit / quota reached";
-    case "provider_5xx":
-      return "temporary 5xx service error";
-    case "network_or_timeout":
-      return "network failure or timeout";
-    case "missing_api_key":
-      return "GEMINI_API_KEY not configured";
-    default:
-      return "primary provider unavailable";
+function formatMessageTypeLabel(type: OutreachMessageType | undefined): string {
+  return type === "follow_up" ? "Follow-up" : "Initial Outreach";
+}
+
+function formatToneLabel(toneId: AiMessageTone | undefined): string {
+  const found = AI_TONE_OPTIONS.find((t) => t.id === toneId);
+  return found ? found.label : "Personalized";
+}
+
+function sanitizeStudioError(rawError: string | undefined): string {
+  if (!rawError) {
+    return "Unable to generate a personalized draft right now. Please try again shortly.";
   }
+  const lowered = rawError.toLowerCase();
+  if (
+    lowered.includes("gemini") ||
+    lowered.includes("groq") ||
+    lowered.includes("ollama") ||
+    lowered.includes("openai") ||
+    lowered.includes("anthropic") ||
+    lowered.includes("api_key") ||
+    lowered.includes("api key")
+  ) {
+    return "AI drafting service is currently unavailable. Please verify your workspace AI configuration or try again shortly.";
+  }
+  return rawError;
 }
 
 export function AIStudioClient({
@@ -112,16 +112,11 @@ export function AIStudioClient({
     selectBrand,
   } = useWorkspace();
 
-  const geminiMeta = React.useMemo(
-    () => providerAvailability.find((p) => p.provider === "gemini"),
-    [providerAvailability]
-  );
-  const groqMeta = React.useMemo(
-    () => providerAvailability.find((p) => p.provider === "groq"),
-    [providerAvailability]
-  );
-  const ollamaMeta = React.useMemo(
-    () => providerAvailability.find((p) => p.provider === "ollama"),
+  const isAssistantAvailable = React.useMemo(
+    () =>
+      providerAvailability.some(
+        (p) => p.isConfigured && !p.unavailableReason
+      ),
     [providerAvailability]
   );
 
@@ -133,22 +128,8 @@ export function AIStudioClient({
   const [messageType, setMessageType] =
     React.useState<OutreachMessageType>("initial_outreach");
   const [tone, setTone] = React.useState<AiMessageTone>("friendly");
-  const [providerSelection, setProviderSelection] =
-    React.useState<AiProviderSelection>("auto");
-
-  const activeProviderMeta = React.useMemo(() => {
-    const targetId: AiProviderId =
-      providerSelection === "auto" ? "gemini" : providerSelection;
-    return (
-      providerAvailability.find((p) => p.provider === targetId) ??
-      providerAvailability[0]
-    );
-  }, [providerAvailability, providerSelection]);
-
-  const [model, setModel] = React.useState<string>(
-    geminiMeta?.defaultModel ?? "gemini-3.1-flash-lite"
-  );
   const [additionalFocus, setAdditionalFocus] = React.useState("");
+  const [customMessage, setCustomMessage] = React.useState("");
 
   // Active editor state (editable before saving draft)
   const [activeGeneration, setActiveGeneration] =
@@ -157,28 +138,14 @@ export function AIStudioClient({
   const [localGenerations, setLocalGenerations] =
     React.useState<AiGenerationHistoryRecord[]>(initialGenerations);
 
-  // Outreach messages for the selected creator
-  const [creatorMessages, setCreatorMessages] = React.useState<
-    OutreachMessageRecord[]
-  >([]);
-  const [draftEdits, setDraftEdits] = React.useState<Record<string, string>>(
-    {}
-  );
-  const [sendCopyEdits, setSendCopyEdits] = React.useState<
-    Record<string, string>
-  >({});
-  const [openSendId, setOpenSendId] = React.useState<string | null>(null);
-  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [copiedEditor, setCopiedEditor] = React.useState(false);
 
   const [isGenerating, startGenerateTransition] = React.useTransition();
   const [isSavingDraft, startSaveTransition] = React.useTransition();
-  const [isLifecycleBusy, startLifecycleTransition] = React.useTransition();
-  const [isLoadingMessages, setIsLoadingMessages] = React.useState(false);
 
   const [error, setError] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
-  // Sync generation list when server refreshes (without useEffect setState)
   const effectiveGenerations = React.useMemo(() => {
     const map = new Map<string, AiGenerationHistoryRecord>();
     for (const g of localGenerations) map.set(g.id, g);
@@ -216,11 +183,6 @@ export function AIStudioClient({
       ? selectedCampaignId
       : (selectedCreator?.campaignId ?? "");
 
-  const effectiveModel =
-    activeProviderMeta?.models.some((m) => m.id === model)
-      ? model
-      : (activeProviderMeta?.defaultModel ?? "");
-
   const isBrandTransitioning =
     Boolean(activeBrand?.id) && loadedBrandId !== activeBrand?.id;
 
@@ -231,62 +193,12 @@ export function AIStudioClient({
     );
   }, [effectiveGenerations, selectedCreator]);
 
-  const loadMessagesForRecord = React.useCallback(
-    async (outreachRecordId: string) => {
-      const res = await fetchAiCreatorMessagesAction(outreachRecordId);
-      if (!res.success) {
-        setError(res.error || "Unable to load outreach messages.");
-        return;
-      }
-      setCreatorMessages(res.messages);
-      setDraftEdits(() => {
-        const next: Record<string, string> = {};
-        for (const msg of res.messages) {
-          if (msg.status === "draft") next[msg.id] = msg.body;
-        }
-        return next;
-      });
-      setSendCopyEdits(() => {
-        const next: Record<string, string> = {};
-        for (const msg of res.messages) {
-          if (msg.status === "approved") next[msg.id] = msg.body;
-        }
-        return next;
-      });
-    },
-    []
-  );
-
-  // Initial load for the first creator on mount
-  React.useEffect(() => {
-    if (!selectedCreator) return;
-    let cancelled = false;
-    fetchAiCreatorMessagesAction(selectedCreator.outreachRecordId).then((res) => {
-      if (cancelled) return;
-      if (res.success) {
-        setCreatorMessages(res.messages);
-        const drafts: Record<string, string> = {};
-        const sends: Record<string, string> = {};
-        for (const msg of res.messages) {
-          if (msg.status === "draft") drafts[msg.id] = msg.body;
-          if (msg.status === "approved") sends[msg.id] = msg.body;
-        }
-        setDraftEdits(drafts);
-        setSendCopyEdits(sends);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedCreator]);
-
   const handleSelectBrand = (brandId: string) => {
     setError(null);
     setFeedback(null);
     setActiveGeneration(null);
     setEditorText("");
     setSelectedCampaignId("");
-    setCreatorMessages([]);
     selectBrand(brandId);
   };
 
@@ -296,7 +208,6 @@ export function AIStudioClient({
     setFeedback(null);
     setActiveGeneration(null);
     setEditorText("");
-    setOpenSendId(null);
 
     const nextCreator = initialCreators.find(
       (c) => c.influencerId === influencerId
@@ -305,30 +216,8 @@ export function AIStudioClient({
       setMessageType(
         nextCreator.messageCount === 0 ? "initial_outreach" : "follow_up"
       );
-      setIsLoadingMessages(true);
-      loadMessagesForRecord(nextCreator.outreachRecordId).finally(() =>
-        setIsLoadingMessages(false)
-      );
     }
   };
-
-  const handleProviderSelectionChange = (nextSelection: AiProviderSelection) => {
-    setProviderSelection(nextSelection);
-    const lookupId: AiProviderId =
-      nextSelection === "auto" ? "gemini" : nextSelection;
-    const meta = providerAvailability.find((p) => p.provider === lookupId);
-    if (meta) {
-      setModel(meta.defaultModel);
-    }
-  };
-
-  const isAutoMode = providerSelection === "auto";
-  const isAutoConfigured = Boolean(
-    geminiMeta?.isConfigured || groqMeta?.isConfigured
-  );
-  const canGenerateCurrentSelection = isAutoMode
-    ? isAutoConfigured
-    : Boolean(activeProviderMeta?.isConfigured && !activeProviderMeta?.unavailableReason);
 
   const runGeneration = (toneOverride?: AiMessageTone) => {
     if (!activeBrand || !selectedCreator) {
@@ -351,13 +240,13 @@ export function AIStudioClient({
         campaignId: effectiveCampaignId || null,
         messageType,
         tone: targetTone,
-        provider: providerSelection,
-        model: effectiveModel,
+        provider: "auto",
         additionalFocus,
+        customMessage: customMessage.trim() || null,
       });
 
       if (!res.success || !res.generation) {
-        setError(res.error || "AI generation failed.");
+        setError(sanitizeStudioError(res.error));
         return;
       }
 
@@ -367,9 +256,9 @@ export function AIStudioClient({
       );
       setLocalGenerations((prev) => [res.generation!, ...prev]);
       setFeedback(
-        res.generation.fallbackUsed
-          ? `Generated via automatic Groq fallback (${res.generation.model}) and logged under groq in ai_generations.`
-          : `Personalized draft generated via ${res.generation.provider} (${res.generation.model}) and saved to ai_generations.`
+        customMessage.trim()
+          ? `Generated a personalized ${formatToneLabel(targetTone).toLowerCase()} draft tailored from your custom reference message.`
+          : `Generated a personalized ${formatToneLabel(targetTone).toLowerCase()} outreach draft.`
       );
       router.refresh();
     });
@@ -398,14 +287,13 @@ export function AIStudioClient({
       );
 
       if (!res.success) {
-        setError(res.error || "Failed to save draft to outreach_messages.");
+        setError(res.error || "Failed to save draft to Outreach Tracking.");
         return;
       }
 
       setFeedback(
-        "Saved to Outreach as a draft linked to this AI generation. Review and approve below when ready to copy."
+        "Saved as a draft in Outreach Tracking. Open Outreach Tracking whenever you are ready to approve and send."
       );
-      await loadMessagesForRecord(selectedCreator.outreachRecordId);
       router.refresh();
     });
   };
@@ -420,85 +308,14 @@ export function AIStudioClient({
       setMessageType(gen.structuredOutput.messageType);
     }
     setError(null);
-    setFeedback("Loaded historical generation into editor.");
+    setFeedback("Loaded previous draft into editor.");
   };
 
-  const handleSaveExistingDraft = (messageId: string) => {
-    if (!selectedCreator) return;
-    setError(null);
-    setFeedback(null);
-
-    startLifecycleTransition(async () => {
-      const res = await updateOutreachDraftAction(
-        messageId,
-        draftEdits[messageId] ?? ""
-      );
-      if (!res.success) {
-        setError(res.error || "Unable to update draft.");
-        return;
-      }
-      setFeedback("Outreach draft updated.");
-      await loadMessagesForRecord(selectedCreator.outreachRecordId);
-      router.refresh();
-    });
-  };
-
-  const handleApproveDraft = (messageId: string) => {
-    if (!selectedCreator) return;
-    setError(null);
-    setFeedback(null);
-
-    startLifecycleTransition(async () => {
-      const res = await approveOutreachMessageAction(
-        messageId,
-        draftEdits[messageId]
-      );
-      if (!res.success) {
-        setError(res.error || "Unable to approve draft.");
-        return;
-      }
-      setFeedback(
-        "Draft approved and locked. Copy it to send manually on Instagram, then click Record Manually Sent."
-      );
-      await loadMessagesForRecord(selectedCreator.outreachRecordId);
-      router.refresh();
-    });
-  };
-
-  const handleRecordSent = (messageId: string) => {
-    if (!selectedCreator) return;
-    setError(null);
-    setFeedback(null);
-
-    startLifecycleTransition(async () => {
-      const shouldUpdateRecordStatus =
-        selectedCreator.outreachStatus === "not_contacted" ||
-        selectedCreator.outreachStatus === "draft_ready" ||
-        selectedCreator.outreachStatus === "follow_up_needed";
-
-      const res = await recordManuallySentMessageAction(messageId, {
-        sentCopy: sendCopyEdits[messageId] ?? "",
-        alsoMarkRecordSent: shouldUpdateRecordStatus,
-      });
-
-      if (!res.success) {
-        setError(res.error || "Unable to record sent message.");
-        return;
-      }
-      setOpenSendId(null);
-      setFeedback("Manually sent message snapshot locked in outreach_messages.");
-      await loadMessagesForRecord(selectedCreator.outreachRecordId);
-      router.refresh();
-    });
-  };
-
-  const handleCopy = async (id: string, text: string) => {
+  const handleCopyEditor = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => {
-        setCopiedId((prev) => (prev === id ? null : prev));
-      }, 2500);
+      await navigator.clipboard.writeText(editorText);
+      setCopiedEditor(true);
+      setTimeout(() => setCopiedEditor(false), 2500);
     } catch {
       setError("Clipboard access was blocked by the browser.");
     }
@@ -514,142 +331,48 @@ export function AIStudioClient({
               AI Message Studio
             </h1>
             {activeBrand && (
-              <Badge variant="default" className="text-[11px]">
+              <Badge variant="default" className="text-[11px] font-semibold">
                 {activeBrand.name}
               </Badge>
             )}
             {(isWorkspaceUpdating || isBrandTransitioning) && (
               <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <Loader2 className="size-3.5 animate-spin text-foreground" />
                 <span>Switching workspace…</span>
               </span>
             )}
           </div>
           <p className="text-xs md:text-sm text-muted-foreground mt-0.5">
-            Grounded Instagram outreach drafting powered by real brand voice,
-            creator CRM facts, and human-approved dispatch.
+            Draft personalized Instagram DMs tailored to your brand workspace, creator profile, and optional custom reference messages.
           </p>
         </div>
 
         <Link href="/outreach">
           <Button variant="outline" size="sm" className="gap-1.5 text-xs h-8">
-            <span>Open Outreach Pipeline</span>
+            <span>Open Outreach Tracking</span>
             <ArrowRight className="size-3.5" />
           </Button>
         </Link>
       </div>
 
-      {/* Provider Availability, Privacy Notice, & Manual Workflow Notices */}
+      {/* Privacy & Availability Notices */}
       <div className="flex flex-col gap-2.5">
-        {/* Routing & Availability Strip */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-          <div className="rounded-xl border border-border/80 bg-card px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <div className="font-semibold text-foreground truncate">
-                Primary: Google Gemini
-              </div>
-              <div className="text-[11px] text-muted-foreground font-mono truncate">
-                {geminiMeta?.defaultModel ?? "gemini-3.1-flash-lite"}
-              </div>
-            </div>
-            <Badge
-              variant={geminiMeta?.isConfigured ? "default" : "outline"}
-              className="text-[10px] shrink-0"
-            >
-              {geminiMeta?.isConfigured ? "Configured" : "Key Missing"}
-            </Badge>
-          </div>
-
-          <div className="rounded-xl border border-border/80 bg-card px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <div className="font-semibold text-foreground truncate">
-                Auto Fallback: Groq
-              </div>
-              <div className="text-[11px] text-muted-foreground font-mono truncate">
-                {groqMeta?.defaultModel ?? "openai/gpt-oss-120b"}
-              </div>
-            </div>
-            <Badge
-              variant={groqMeta?.isConfigured ? "secondary" : "outline"}
-              className="text-[10px] shrink-0"
-            >
-              {groqMeta?.isConfigured ? "Configured" : "Key Missing"}
-            </Badge>
-          </div>
-
-          <div className="rounded-xl border border-border/80 bg-card px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-xs">
-            <div className="min-w-0">
-              <div className="font-semibold text-foreground truncate">
-                Local Optional: Ollama Gemma 4
-              </div>
-              <div className="text-[11px] text-muted-foreground font-mono truncate">
-                {ollamaMeta?.defaultModel ?? "gemma4:latest"}
-              </div>
-            </div>
-            <Badge variant="outline" className="text-[10px] shrink-0">
-              {ollamaMeta?.isConfigured && !ollamaMeta?.unavailableReason
-                ? "Local Dev Ready"
-                : "Local Only"}
-            </Badge>
-          </div>
-        </div>
-
-        {/* Privacy Notice (Gemini Free Tier & External Providers) */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-border/80 bg-card px-4 py-3 text-xs text-muted-foreground shadow-xs">
-          <Shield className="size-4 text-primary shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground shadow-xs">
+          <Shield className="size-4 text-foreground shrink-0 mt-0.5" />
           <span>
-            <strong className="text-foreground">External AI Privacy Notice:</strong>{" "}
-            Generation requests are sent server-side to external AI providers (Google
-            Gemini primary, Groq automatic fallback). Accounting for Google free-tier
-            data terms, CogniFlow excludes emails, phone numbers, credentials, internal
-            agency notes, and confidential records — sending only minimal brand &amp;
-            public creator context.
+            <strong className="text-foreground">Privacy Protection:</strong>{" "}
+            Personal contact details and internal notes are excluded from drafting requests. Saved drafts are never automatically sent on Instagram.
           </span>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-border/80 bg-card px-4 py-3 text-xs text-muted-foreground shadow-xs">
-          <Info className="size-4 text-primary shrink-0 mt-0.5" />
-          <span>
-            <strong className="text-foreground">Human-in-the-Loop Guarantee:</strong>{" "}
-            Generating or saving a draft never approves or sends an Instagram DM.
-          </span>
-        </div>
-
-        {isAutoMode && !isAutoConfigured && (
+        {!isAssistantAvailable && (
           <div className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
             <AlertCircle className="size-4 shrink-0 mt-0.5" />
             <span>
-              <strong>Neither Gemini nor Groq is configured:</strong> Add{" "}
-              <code className="font-mono font-semibold">GEMINI_API_KEY</code>{" "}
-              (primary) and/or{" "}
-              <code className="font-mono font-semibold">GROQ_API_KEY</code>{" "}
-              (automatic fallback) to your server environment variables (e.g.{" "}
-              <code className="font-mono">.env.local</code> or Vercel Environment
-              Variables) and restart/redeploy.
+              AI drafting is not configured for this environment yet. Contact your administrator to enable message generation.
             </span>
           </div>
         )}
-
-        {!isAutoMode &&
-          activeProviderMeta &&
-          (!activeProviderMeta.isConfigured ||
-            Boolean(activeProviderMeta.unavailableReason)) && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
-              <span>
-                <strong>{activeProviderMeta.label} unavailable:</strong>{" "}
-                {activeProviderMeta.unavailableReason || (
-                  <>
-                    Set{" "}
-                    <code className="font-mono font-semibold">
-                      {activeProviderMeta.envVarName}
-                    </code>{" "}
-                    in server environment variables.
-                  </>
-                )}
-              </span>
-            </div>
-          )}
       </div>
 
       {initialError ? (
@@ -663,13 +386,13 @@ export function AIStudioClient({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Parameters & Context */}
           <div className="lg:col-span-5 flex flex-col gap-5">
-            <Card className="border-border/80 bg-card shadow-xs">
-              <CardHeader className="p-5 pb-3 border-b border-border/50">
+            <Card className="border-border bg-card shadow-xs">
+              <CardHeader className="p-5 pb-3 border-b border-border/60">
                 <CardTitle className="text-sm font-semibold">
-                  1. Context & Generation Parameters
+                  1. Message Context &amp; Style
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
-                  Select a brand workspace, creator, optional campaign, and tone
+                  Choose a brand, creator, optional custom reference DM, and tone
                 </CardDescription>
               </CardHeader>
 
@@ -687,7 +410,7 @@ export function AIStudioClient({
                     value={activeBrand?.id ?? ""}
                     disabled={isWorkspaceUpdating || isGenerating}
                     onChange={(e) => handleSelectBrand(e.target.value)}
-                    className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+                    className="rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
                   >
                     {brands.map((brand) => (
                       <option key={brand.id} value={brand.id}>
@@ -696,20 +419,6 @@ export function AIStudioClient({
                       </option>
                     ))}
                   </select>
-                  {activeBrand && (
-                    <div className="rounded-lg bg-muted/30 p-2.5 text-[11px] text-muted-foreground flex flex-col gap-1 border border-border/50">
-                      <div>
-                        <strong className="text-foreground">Voice:</strong>{" "}
-                        {activeBrand.voiceGuidelines ||
-                          "No voice guidelines configured yet"}
-                      </div>
-                      <div>
-                        <strong className="text-foreground">Terms:</strong>{" "}
-                        {activeBrand.collaborationTerms ||
-                          "No collaboration terms configured yet"}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {/* Influencer Search & Selector */}
@@ -730,7 +439,7 @@ export function AIStudioClient({
                       value={creatorSearch}
                       onChange={(e) => setCreatorSearch(e.target.value)}
                       placeholder="Filter creators by name, @handle, or niche..."
-                      className="w-full rounded-lg border border-border bg-muted/40 py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
+                      className="w-full rounded-lg border border-input bg-muted/30 py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground"
                     />
                   </div>
 
@@ -740,7 +449,10 @@ export function AIStudioClient({
                       <span>
                         No creators associated with {activeBrand?.name ?? "this brand"} yet.
                       </span>
-                      <Link href="/influencers" className="text-primary underline">
+                      <Link
+                        href="/influencers"
+                        className="font-semibold text-foreground underline"
+                      >
                         Associate creators in Influencers
                       </Link>
                     </div>
@@ -750,10 +462,10 @@ export function AIStudioClient({
                       disabled={isGenerating || filteredCreators.length === 0}
                       onChange={(e) => handleSelectCreator(e.target.value)}
                       aria-label="Select creator"
-                      className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+                      className="rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
                     >
                       {filteredCreators.length === 0 ? (
-                        <option value="">No creators match search</option>
+                        <option value="">No creators match filter</option>
                       ) : (
                         filteredCreators.map((c) => (
                           <option key={c.influencerId} value={c.influencerId}>
@@ -766,15 +478,15 @@ export function AIStudioClient({
                   )}
 
                   {selectedCreator && (
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 flex flex-col gap-1.5 text-[11px]">
+                    <div className="rounded-lg border border-border bg-muted/20 p-3 flex flex-col gap-1.5 text-[11px]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <a
                           href={selectedCreator.profileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-mono font-medium text-foreground hover:text-primary"
+                          className="inline-flex items-center gap-1 font-mono font-medium text-foreground hover:underline"
                         >
-                          <Camera className="size-3 text-pink-500" />
+                          <Camera className="size-3 text-foreground" />
                           <span>{selectedCreator.handle}</span>
                           <ExternalLink className="size-2.5" />
                         </a>
@@ -835,7 +547,7 @@ export function AIStudioClient({
                     value={effectiveCampaignId}
                     disabled={isGenerating}
                     onChange={(e) => setSelectedCampaignId(e.target.value)}
-                    className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+                    className="rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
                   >
                     <option value="">
                       No Campaign (Standalone Brand Outreach)
@@ -865,9 +577,9 @@ export function AIStudioClient({
                         type="button"
                         disabled={isGenerating}
                         onClick={() => setMessageType(opt.id)}
-                        className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                           messageType === opt.id
-                            ? "border-primary bg-primary/10 text-primary"
+                            ? "border-foreground bg-primary text-primary-foreground shadow-2xs"
                             : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -880,7 +592,7 @@ export function AIStudioClient({
                 {/* Tone Selector */}
                 <div className="flex flex-col gap-1.5">
                   <label className="font-semibold text-foreground">
-                    Tone & Positioning
+                    Tone &amp; Positioning
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {AI_TONE_OPTIONS.map((t) => (
@@ -890,9 +602,9 @@ export function AIStudioClient({
                         disabled={isGenerating}
                         onClick={() => setTone(t.id)}
                         title={t.description}
-                        className={`rounded-lg border px-2.5 py-2 text-[11px] font-medium transition-colors ${
+                        className={`rounded-lg border px-2.5 py-2 text-[11px] font-semibold transition-colors ${
                           tone === t.id
-                            ? "border-primary bg-primary/10 text-primary"
+                            ? "border-foreground bg-primary text-primary-foreground shadow-2xs"
                             : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -900,6 +612,42 @@ export function AIStudioClient({
                       </button>
                     ))}
                   </div>
+                </div>
+
+                {/* Custom Reference Message */}
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-border/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="ai-custom-message"
+                      className="font-semibold text-foreground inline-flex items-center gap-1.5"
+                    >
+                      <MessageSquareQuote className="size-3.5 text-foreground" />
+                      <span>Custom Reference Message (Optional)</span>
+                    </label>
+                    {customMessage.trim() && (
+                      <button
+                        type="button"
+                        disabled={isGenerating}
+                        onClick={() => setCustomMessage("")}
+                        className="text-[11px] font-medium text-muted-foreground hover:text-foreground underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    id="ai-custom-message"
+                    rows={4}
+                    maxLength={2000}
+                    value={customMessage}
+                    disabled={isGenerating}
+                    onChange={(e) => setCustomMessage(e.target.value)}
+                    placeholder="Paste a ready-made Instagram DM or template here. AI will use it as context/reference to create tailored drafts for this creator."
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground resize-y focus:outline-none focus:ring-2 focus:ring-ring/40"
+                  />
+                  <span className="text-[11px] text-muted-foreground">
+                    Leave empty to generate from scratch using brand and creator context, or paste your own DM to adapt and refine it.
+                  </span>
                 </div>
 
                 {/* Optional Focus / Deliverable */}
@@ -917,79 +665,8 @@ export function AIStudioClient({
                     disabled={isGenerating}
                     onChange={(e) => setAdditionalFocus(e.target.value)}
                     placeholder="e.g., Gifting capsule launch + 1 Reel (leave blank if none)"
-                    className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground"
+                    className="rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground"
                   />
-                </div>
-
-                {/* Provider & Model */}
-                <div className="flex flex-col gap-2 pt-1 border-t border-border/50">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor="ai-provider-select"
-                        className="text-[11px] font-semibold text-foreground"
-                      >
-                        AI Routing / Provider
-                      </label>
-                      <select
-                        id="ai-provider-select"
-                        value={providerSelection}
-                        disabled={isGenerating}
-                        onChange={(e) =>
-                          handleProviderSelectionChange(
-                            e.target.value as AiProviderSelection
-                          )
-                        }
-                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
-                      >
-                        <option value="auto">
-                          Auto: Gemini → Groq Fallback
-                        </option>
-                        {providerAvailability.map((p) => (
-                          <option
-                            key={p.provider}
-                            value={p.provider}
-                            disabled={Boolean(p.unavailableReason)}
-                          >
-                            {p.label}{" "}
-                            {p.unavailableReason
-                              ? "(Disabled on Vercel)"
-                              : p.isConfigured
-                              ? "(Ready)"
-                              : "(Key Missing)"}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor="ai-model-select"
-                        className="text-[11px] font-semibold text-foreground"
-                      >
-                        {isAutoMode ? "Primary Gemini Model" : "Model"}
-                      </label>
-                      <select
-                        id="ai-model-select"
-                        value={effectiveModel}
-                        disabled={isGenerating}
-                        onChange={(e) => setModel(e.target.value)}
-                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
-                      >
-                        {(activeProviderMeta?.models ?? []).map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  {isAutoMode && (
-                    <span className="text-[11px] text-muted-foreground">
-                      Attempts Google Gemini first; falls back automatically to
-                      Groq (<code className="font-mono">{groqMeta?.defaultModel ?? "openai/gpt-oss-120b"}</code>) on missing Gemini key, 429, 5xx, or timeout.
-                    </span>
-                  )}
                 </div>
 
                 <Button
@@ -998,10 +675,10 @@ export function AIStudioClient({
                   disabled={
                     isGenerating ||
                     !selectedCreator ||
-                    !canGenerateCurrentSelection
+                    !isAssistantAvailable
                   }
                   onClick={() => runGeneration()}
-                  className="w-full gap-1.5 text-xs h-9 mt-1"
+                  className="w-full gap-1.5 text-xs h-9 mt-1 font-semibold"
                 >
                   {isGenerating ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -1011,6 +688,8 @@ export function AIStudioClient({
                   <span>
                     {isGenerating
                       ? "Generating Personalized Draft..."
+                      : customMessage.trim()
+                      ? "Generate Drafts Using Custom Message"
                       : "Generate Personalized Message"}
                   </span>
                 </Button>
@@ -1018,7 +697,7 @@ export function AIStudioClient({
             </Card>
           </div>
 
-          {/* Right Column: Editable Canvas, Draft Lifecycle, & Provenance History */}
+          {/* Right Column: Editable Canvas & Generation History */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             {error && (
               <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
@@ -1028,80 +707,51 @@ export function AIStudioClient({
             )}
 
             {feedback && (
-              <div className="flex items-start gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 text-xs text-emerald-700 dark:text-emerald-300">
+              <div className="flex items-start gap-2 rounded-xl border border-foreground/20 bg-accent p-3.5 text-xs text-foreground font-medium">
                 <Check className="size-4 shrink-0 mt-0.5" />
                 <span>{feedback}</span>
               </div>
             )}
 
-            {/* 2. Editable Generated Message Canvas */}
-            <Card className="border-border/80 bg-card shadow-xs">
-              <CardHeader className="p-5 pb-3 border-b border-border/50 flex flex-row items-center justify-between gap-3">
+            {/* 2. Editable Message Canvas */}
+            <Card className="border-border bg-card shadow-xs">
+              <CardHeader className="p-5 pb-3 border-b border-border/60 flex flex-row items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-sm font-semibold">
-                    2. Generated Pitch Editor
+                    2. Message Editor
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
-                    Edit generated text freely before saving as an Outreach draft
+                    Edit your generated or custom message before copying or saving to Outreach
                   </CardDescription>
                 </div>
 
                 {activeGeneration ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="outline" className="text-[10px] font-mono">
-                      <Cpu className="size-3 mr-1" />
-                      Used: {activeGeneration.provider} / {activeGeneration.model}
-                    </Badge>
-                    {activeGeneration.fallbackUsed && (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                      >
-                        Fallback from {activeGeneration.fallbackFromProvider ?? "gemini"}
-                      </Badge>
-                    )}
-                    <Badge variant="secondary" className="text-[10px] font-mono">
-                      {activeGeneration.promptVersion}
-                    </Badge>
-                  </div>
+                  <Badge variant="default" className="text-[11px] font-semibold">
+                    {formatToneLabel(activeGeneration.structuredOutput?.tone)}
+                  </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-[10px]">
-                    Ready to Generate
+                  <Badge variant="outline" className="text-[11px]">
+                    Ready
                   </Badge>
                 )}
               </CardHeader>
 
               <CardContent className="p-5 flex flex-col gap-4 text-xs">
-                {activeGeneration?.fallbackUsed && (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
-                    <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Automatic Groq Fallback Used:</strong>{" "}
-                      Google Gemini was unavailable (
-                      {formatFallbackReason(activeGeneration.fallbackReason)}).
-                      This response was generated by{" "}
-                      <code className="font-mono">
-                        {activeGeneration.provider} / {activeGeneration.model}
-                      </code>{" "}
-                      and provenance was recorded accordingly.
-                    </span>
-                  </div>
-                )}
                 <textarea
-                  rows={8}
+                  rows={9}
                   value={editorText}
                   disabled={isGenerating || isSavingDraft}
                   onChange={(e) => setEditorText(e.target.value)}
                   placeholder={
                     selectedCreator
-                      ? `Click "Generate Personalized Message" to craft a grounded Instagram DM for ${selectedCreator.name}, or write a custom draft here.`
+                      ? `Generate a personalized Instagram DM for ${selectedCreator.name}, or type/edit your message directly here.`
                       : "Select a brand and influencer to begin drafting."
                   }
-                  className="w-full rounded-xl border border-border bg-muted/20 p-3.5 text-xs text-foreground leading-relaxed placeholder:text-muted-foreground resize-y focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  className="w-full rounded-xl border border-input bg-muted/15 p-3.5 text-xs text-foreground leading-relaxed placeholder:text-muted-foreground resize-y focus:outline-none focus:ring-2 focus:ring-ring/40"
                 />
 
                 {activeGeneration?.structuredOutput && (
-                  <div className="rounded-xl border border-border/70 bg-muted/15 p-3.5 flex flex-col gap-2 text-[11px]">
+                  <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col gap-2 text-[11px]">
                     <div>
                       <span className="font-semibold text-foreground">
                         Relevance Angle:{" "}
@@ -1113,7 +763,7 @@ export function AIStudioClient({
                     {activeGeneration.structuredOutput.factsUsed.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-foreground">
-                          Verified Facts Used:
+                          Context Used:
                         </span>
                         {activeGeneration.structuredOutput.factsUsed.map(
                           (fact, idx) => (
@@ -1129,15 +779,15 @@ export function AIStudioClient({
                       </div>
                     )}
                     {activeGeneration.structuredOutput.cautions.length > 0 && (
-                      <div className="text-amber-700 dark:text-amber-300">
-                        <span className="font-semibold">Reviewer Notes: </span>
+                      <div className="text-foreground/80">
+                        <span className="font-semibold">Notes: </span>
                         {activeGeneration.structuredOutput.cautions.join(" · ")}
                       </div>
                     )}
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {AI_TONE_OPTIONS.map((t) => (
                       <Button
@@ -1148,7 +798,7 @@ export function AIStudioClient({
                         disabled={
                           isGenerating ||
                           !selectedCreator ||
-                          !canGenerateCurrentSelection
+                          !isAssistantAvailable
                         }
                         onClick={() => runGeneration(t.id)}
                         className="text-[11px] gap-1"
@@ -1159,18 +809,35 @@ export function AIStudioClient({
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {editorText.trim() && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isGenerating}
+                        onClick={() => {
+                          setCustomMessage(editorText);
+                          setFeedback("Copied editor text into Custom Reference Message to generate variations.");
+                        }}
+                        className="text-xs gap-1"
+                      >
+                        <MessageSquareQuote className="size-3" />
+                        <span>Use as Reference</span>
+                      </Button>
+                    )}
+
                     <Button
                       type="button"
                       variant="outline"
                       size="xs"
                       disabled={!editorText.trim()}
-                      onClick={() => handleCopy("editor", editorText)}
+                      onClick={handleCopyEditor}
                       className="text-xs gap-1"
                     >
-                      {copiedId === "editor" ? (
+                      {copiedEditor ? (
                         <>
-                          <Check className="size-3 text-emerald-500" />
+                          <Check className="size-3 text-foreground" />
                           <span>Copied</span>
                         </>
                       ) : (
@@ -1191,7 +858,7 @@ export function AIStudioClient({
                         !editorText.trim()
                       }
                       onClick={handleSaveAsDraft}
-                      className="h-8 text-xs gap-1.5"
+                      className="h-8 text-xs font-semibold gap-1.5"
                     >
                       {isSavingDraft ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -1205,214 +872,17 @@ export function AIStudioClient({
               </CardContent>
             </Card>
 
-            {/* 3. Connected Outreach Message Lifecycle (Draft -> Approved -> Sent) */}
-            {selectedCreator && (
-              <Card className="border-border/80 bg-card shadow-xs">
-                <CardHeader className="p-5 pb-3 border-b border-border/50 flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="text-sm font-semibold">
-                      3. Outreach Drafts & Approval ({creatorMessages.length})
-                    </CardTitle>
-                    <CardDescription className="text-xs text-muted-foreground">
-                      Saved drafts for {selectedCreator.name} — approve, copy, and
-                      confirm manual Instagram dispatch
-                    </CardDescription>
-                  </div>
-                  <OutreachStatusBadge status={selectedCreator.outreachStatus} />
-                </CardHeader>
-
-                <CardContent className="p-5 flex flex-col gap-3 text-xs">
-                  {isLoadingMessages ? (
-                    <div className="flex items-center gap-2 text-muted-foreground py-3">
-                      <Loader2 className="size-4 animate-spin" />
-                      <span>Loading creator outreach drafts…</span>
-                    </div>
-                  ) : creatorMessages.length === 0 ? (
-                    <div className="text-muted-foreground py-2">
-                      No saved outreach messages yet for this brand-creator pair.
-                      Save a draft above to start the approval workflow.
-                    </div>
-                  ) : (
-                    creatorMessages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className="rounded-xl border border-border/80 bg-muted/15 p-3.5 flex flex-col gap-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] font-mono"
-                            >
-                              #{msg.sequenceNumber}
-                            </Badge>
-                            <span className="font-semibold text-foreground">
-                              {msg.messageType === "initial_outreach"
-                                ? "Initial Outreach"
-                                : "Follow-up"}
-                            </span>
-                            <MessageStateBadge status={msg.status} />
-                          </div>
-                          <span className="text-[11px] text-muted-foreground">
-                            {formatTimestamp(
-                              msg.sentAt ?? msg.approvedAt ?? msg.updatedAt
-                            )}
-                          </span>
-                        </div>
-
-                        {msg.status === "draft" && (
-                          <>
-                            <textarea
-                              rows={3}
-                              value={draftEdits[msg.id] ?? msg.body}
-                              disabled={isLifecycleBusy}
-                              onChange={(e) =>
-                                setDraftEdits((prev) => ({
-                                  ...prev,
-                                  [msg.id]: e.target.value,
-                                }))
-                              }
-                              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground resize-y"
-                            />
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="xs"
-                                disabled={isLifecycleBusy}
-                                onClick={() => handleSaveExistingDraft(msg.id)}
-                                className="text-xs"
-                              >
-                                Save Edit
-                              </Button>
-                              <Button
-                                type="button"
-                                size="xs"
-                                disabled={isLifecycleBusy}
-                                onClick={() => handleApproveDraft(msg.id)}
-                                className="text-xs gap-1"
-                              >
-                                <ShieldCheck className="size-3" />
-                                <span>Approve Draft</span>
-                              </Button>
-                            </div>
-                          </>
-                        )}
-
-                        {msg.status === "approved" && (
-                          <>
-                            <div className="rounded-lg border border-border bg-background p-3 whitespace-pre-wrap text-foreground">
-                              {msg.body}
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                                <Lock className="size-3" />
-                                <span>Approved & locked (not sent yet)</span>
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="xs"
-                                  onClick={() => handleCopy(msg.id, msg.body)}
-                                  className="text-xs gap-1"
-                                >
-                                  {copiedId === msg.id ? (
-                                    <>
-                                      <Check className="size-3 text-emerald-500" />
-                                      <span>Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="size-3" />
-                                      <span>Copy Message</span>
-                                    </>
-                                  )}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="xs"
-                                  disabled={isLifecycleBusy}
-                                  onClick={() =>
-                                    setOpenSendId((prev) =>
-                                      prev === msg.id ? null : msg.id
-                                    )
-                                  }
-                                  className="text-xs gap-1"
-                                >
-                                  <Send className="size-3" />
-                                  <span>Record Manually Sent</span>
-                                </Button>
-                              </div>
-                            </div>
-
-                            {openSendId === msg.id && (
-                              <div className="rounded-lg border border-border bg-background p-3 flex flex-col gap-2">
-                                <label className="text-[11px] font-semibold text-foreground">
-                                  Confirm Exact Text Sent Manually on Instagram:
-                                </label>
-                                <textarea
-                                  rows={3}
-                                  value={sendCopyEdits[msg.id] ?? msg.body}
-                                  disabled={isLifecycleBusy}
-                                  onChange={(e) =>
-                                    setSendCopyEdits((prev) => ({
-                                      ...prev,
-                                      [msg.id]: e.target.value,
-                                    }))
-                                  }
-                                  className="w-full rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-foreground resize-y"
-                                />
-                                <div className="flex justify-end">
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    disabled={isLifecycleBusy}
-                                    onClick={() => handleRecordSent(msg.id)}
-                                    className="text-xs gap-1"
-                                  >
-                                    {isLifecycleBusy && (
-                                      <Loader2 className="size-3 animate-spin" />
-                                    )}
-                                    <span>Confirm & Record Sent</span>
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
-                          </>
-                        )}
-
-                        {msg.status === "sent" && (
-                          <>
-                            <div className="rounded-lg border border-emerald-500/30 bg-background p-3 whitespace-pre-wrap text-foreground">
-                              {msg.sentCopy ?? msg.body}
-                            </div>
-                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-300">
-                              <Lock className="size-3" />
-                              <span>Immutable sent historical record</span>
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
-            )}
-
-            {/* 4. Immutable AI Generation Provenance History */}
-            <Card className="border-border/80 bg-card shadow-xs">
-              <CardHeader className="p-5 pb-3 border-b border-border/50 flex flex-row items-center justify-between">
+            {/* 3. Previous Draft History */}
+            <Card className="border-border bg-card shadow-xs">
+              <CardHeader className="p-5 pb-3 border-b border-border/60 flex flex-row items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <History className="size-4 text-primary" />
+                  <History className="size-4 text-foreground" />
                   <div>
                     <CardTitle className="text-sm font-semibold">
-                      Generation History ({creatorGenerationHistory.length})
+                      Generated Draft History ({creatorGenerationHistory.length})
                     </CardTitle>
                     <CardDescription className="text-xs text-muted-foreground">
-                      Immutable audit log in{" "}
-                      <code className="font-mono">ai_generations</code> for this
-                      creator & brand
+                      Previous AI drafts created for this creator and brand
                     </CardDescription>
                   </div>
                 </div>
@@ -1421,7 +891,7 @@ export function AIStudioClient({
               <CardContent className="p-5 flex flex-col gap-2.5 text-xs">
                 {creatorGenerationHistory.length === 0 ? (
                   <p className="text-muted-foreground">
-                    No AI generations recorded yet for{" "}
+                    No generated drafts recorded yet for{" "}
                     {selectedCreator?.name ?? "this creator"} in{" "}
                     {activeBrand?.name ?? "this brand"}.
                   </p>
@@ -1429,33 +899,18 @@ export function AIStudioClient({
                   creatorGenerationHistory.map((gen) => (
                     <div
                       key={gen.id}
-                      className="rounded-lg border border-border/70 bg-muted/15 p-3 flex flex-col gap-2"
+                      className="rounded-lg border border-border bg-muted/15 p-3 flex flex-col gap-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] font-mono"
-                          >
-                            {gen.provider} / {gen.model}
-                          </Badge>
-                          {gen.fallbackUsed && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                            >
-                              Fallback from {gen.fallbackFromProvider ?? "gemini"}
-                            </Badge>
-                          )}
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] font-mono"
-                          >
-                            {gen.promptVersion}
+                          <Badge variant="secondary" className="text-[10px]">
+                            {formatMessageTypeLabel(
+                              gen.structuredOutput?.messageType
+                            )}
                           </Badge>
                           {gen.structuredOutput?.tone && (
                             <Badge variant="outline" className="text-[10px]">
-                              {gen.structuredOutput.tone}
+                              {formatToneLabel(gen.structuredOutput.tone)}
                             </Badge>
                           )}
                         </div>

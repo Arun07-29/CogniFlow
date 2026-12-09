@@ -23,7 +23,7 @@ const STATUS_BADGE_CLASSES: Record<CanonicalOutreachStatus, string> = {
   follow_up_needed:
     "border-orange-500/35 bg-orange-500/10 text-orange-700 dark:text-orange-300",
   collaborating:
-    "border-primary/40 bg-primary/15 text-primary font-semibold",
+    "border-foreground/30 bg-primary text-primary-foreground font-semibold",
 };
 
 export function OutreachStatusBadge({

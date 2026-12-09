@@ -1,0 +1,180 @@
+export interface ShowcaseDailyProgressRow {
+  date: string;
+  influencers_added: number;
+  outreach_completed: number;
+}
+
+export interface ShowcaseDailySummary {
+  rows: ShowcaseDailyProgressRow[];
+  totalAdded: number;
+  totalOutreachCompleted: number;
+}
+
+export interface RawInfluencerDateInput {
+  createdAt: string;
+}
+
+export interface RawOutreachDateInput {
+  id: string;
+  status: string;
+  statusUpdatedAt: string;
+}
+
+export interface RawSentMessageDateInput {
+  outreachRecordId: string;
+  status: string;
+  sentAt: string | null;
+}
+
+const CONTACTED_STATUSES = new Set([
+  "sent",
+  "seen",
+  "replied",
+  "interested",
+  "not_interested",
+  "follow_up_needed",
+  "collaborating",
+]);
+
+function extractUtcDateKey(isoOrDate: string | null | undefined): string | null {
+  if (!isoOrDate) return null;
+  const trimmed = isoOrDate.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
+/**
+ * Normalizes and chronologically sorts RPC date_wise_progress rows while
+ * guaranteeing non-negative integer counts.
+ */
+export function normalizeShowcaseDateWiseProgress(
+  rawRows: unknown
+): ShowcaseDailySummary {
+  if (!Array.isArray(rawRows)) {
+    return { rows: [], totalAdded: 0, totalOutreachCompleted: 0 };
+  }
+
+  const byDate = new Map<string, ShowcaseDailyProgressRow>();
+
+  for (const item of rawRows) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const dateKey = extractUtcDateKey(
+      typeof rec.date === "string" ? rec.date : null
+    );
+    if (!dateKey) continue;
+
+    const added = Math.max(0, Math.trunc(Number(rec.influencers_added) || 0));
+    const completed = Math.max(
+      0,
+      Math.trunc(Number(rec.outreach_completed) || 0)
+    );
+
+    const existing = byDate.get(dateKey);
+    if (existing) {
+      existing.influencers_added += added;
+      existing.outreach_completed += completed;
+    } else {
+      byDate.set(dateKey, {
+        date: dateKey,
+        influencers_added: added,
+        outreach_completed: completed,
+      });
+    }
+  }
+
+  const rows = Array.from(byDate.values()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+
+  let totalAdded = 0;
+  let totalOutreachCompleted = 0;
+  for (const r of rows) {
+    totalAdded += r.influencers_added;
+    totalOutreachCompleted += r.outreach_completed;
+  }
+
+  return { rows, totalAdded, totalOutreachCompleted };
+}
+
+/**
+ * Pure reference aggregation mirroring get_public_showcase_data() date_wise_progress:
+ * - Strictly distinguishes influencers uploaded/added from actual completed outreach.
+ * - Never counts not_contacted or draft_ready records as outreach completed.
+ * - Counts sent outreach_messages by sentAt date, plus contacted outreach_records
+ *   without sent messages by statusUpdatedAt date (no double counting).
+ */
+export function aggregateShowcaseDailyProgress(input: {
+  influencers: RawInfluencerDateInput[];
+  outreachRecords: RawOutreachDateInput[];
+  outreachMessages: RawSentMessageDateInput[];
+}): ShowcaseDailySummary {
+  const byDate = new Map<string, ShowcaseDailyProgressRow>();
+
+  const ensureDate = (dateKey: string): ShowcaseDailyProgressRow => {
+    const existing = byDate.get(dateKey);
+    if (existing) return existing;
+    const created: ShowcaseDailyProgressRow = {
+      date: dateKey,
+      influencers_added: 0,
+      outreach_completed: 0,
+    };
+    byDate.set(dateKey, created);
+    return created;
+  };
+
+  for (const inf of input.influencers) {
+    const key = extractUtcDateKey(inf.createdAt);
+    if (!key) continue;
+    ensureDate(key).influencers_added += 1;
+  }
+
+  const recordIdsWithSentMessages = new Set<string>();
+
+  for (const msg of input.outreachMessages) {
+    if (msg.status !== "sent") continue;
+    const key = extractUtcDateKey(msg.sentAt);
+    if (!key) continue;
+    recordIdsWithSentMessages.add(msg.outreachRecordId);
+    ensureDate(key).outreach_completed += 1;
+  }
+
+  for (const rec of input.outreachRecords) {
+    if (!CONTACTED_STATUSES.has(rec.status)) continue;
+    if (recordIdsWithSentMessages.has(rec.id)) continue;
+    const key = extractUtcDateKey(rec.statusUpdatedAt);
+    if (!key) continue;
+    ensureDate(key).outreach_completed += 1;
+  }
+
+  const rows = Array.from(byDate.values()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+
+  let totalAdded = 0;
+  let totalOutreachCompleted = 0;
+  for (const r of rows) {
+    totalAdded += r.influencers_added;
+    totalOutreachCompleted += r.outreach_completed;
+  }
+
+  return { rows, totalAdded, totalOutreachCompleted };
+}
+
+export function formatShowcaseDateLabel(dateStr: string): string {
+  const key = extractUtcDateKey(dateStr);
+  if (!key) return dateStr;
+  const parsed = new Date(`${key}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return key;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}

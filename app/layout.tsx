@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   title: "CogniFlow — AI Influencer Outreach & Management",
   description:
     "Multi-tenant SaaS platform for AI-powered influencer relationship management and outreach.",
+  icons: {
+    icon: "/cogniflow-logo.jpg",
+    apple: "/cogniflow-logo.jpg",
+  },
 };
 
 export default function RootLayout({

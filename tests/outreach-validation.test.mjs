@@ -5,6 +5,7 @@ import {
   computeOutreachStageCounts,
   filterAndSortOutreachRecords,
   isCanonicalOutreachStatus,
+  validateDeleteOutreachInput,
   validateFollowUpDate,
   validateMessageBody,
   validateMessageLifecycleAction,
@@ -186,5 +187,48 @@ describe("filterAndSortOutreachRecords", () => {
     assert.strictEqual(counts.draft_ready, 1);
     assert.strictEqual(counts.sent, 1);
     assert.strictEqual(counts.not_contacted, 1);
+  });
+});
+
+describe("validateDeleteOutreachInput", () => {
+  it("validates single/selected, brand-scoped, and all-records deletion inputs", () => {
+    const selectedOk = validateDeleteOutreachInput({
+      scope: "selected",
+      recordIds: [LA_GLAMOR_ID, LA_GLAMOR_ID],
+    });
+    assert.strictEqual(selectedOk.ok, true);
+    if (selectedOk.ok) {
+      assert.deepStrictEqual(selectedOk.data.recordIds, [LA_GLAMOR_ID]);
+    }
+
+    const selectedEmpty = validateDeleteOutreachInput({
+      scope: "selected",
+      recordIds: [],
+    });
+    assert.strictEqual(selectedEmpty.ok, false);
+
+    const selectedBadUuid = validateDeleteOutreachInput({
+      scope: "selected",
+      recordIds: ["not-a-uuid"],
+    });
+    assert.strictEqual(selectedBadUuid.ok, false);
+
+    const brandMissing = validateDeleteOutreachInput({
+      scope: "brand",
+      brandId: "",
+    });
+    assert.strictEqual(brandMissing.ok, false);
+
+    const brandOk = validateDeleteOutreachInput({
+      scope: "brand",
+      brandId: NUKH_ID,
+    });
+    assert.strictEqual(brandOk.ok, true);
+
+    const allOk = validateDeleteOutreachInput({ scope: "all" });
+    assert.strictEqual(allOk.ok, true);
+    if (allOk.ok) {
+      assert.strictEqual(allOk.data.scope, "all");
+    }
   });
 });

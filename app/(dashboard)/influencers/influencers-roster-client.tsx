@@ -347,15 +347,15 @@ export function InfluencersRosterClient({
                       aria-selected={scopeMode === "brand"}
                       disabled={isSwitchingScope}
                       onClick={handleSelectActiveBrandScope}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         scopeMode === "brand"
-                          ? "bg-background text-foreground shadow-xs"
+                          ? "bg-primary text-primary-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Building2 className="size-3.5 text-primary" />
+                      <Building2 className="size-3.5" />
                       <span>{activeBrand.name}</span>
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                      <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
                         {activeBrandCount}
                       </span>
                     </button>
@@ -367,15 +367,15 @@ export function InfluencersRosterClient({
                     aria-selected={scopeMode === "all"}
                     disabled={isSwitchingScope}
                     onClick={handleSelectAllInfluencersScope}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       scopeMode === "all"
-                        ? "bg-background text-foreground shadow-xs"
+                        ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <Layers className="size-3.5 text-primary" />
+                    <Layers className="size-3.5" />
                     <span>All Influencers</span>
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                    <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
                       {totalCatalogCount}
                     </span>
                   </button>
@@ -396,8 +396,9 @@ export function InfluencersRosterClient({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by name, @handle, niche, or location..."
-                  className="w-full rounded-lg border border-border bg-muted/40 py-1.5 pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  placeholder="Find creator by name, @handle, niche, or location..."
+                  aria-label="Find Creator"
+                  className="w-full rounded-lg border border-border bg-muted/40 py-1.5 pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
                 />
                 {searchQuery && (
                   <button

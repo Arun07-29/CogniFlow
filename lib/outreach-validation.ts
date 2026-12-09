@@ -311,3 +311,81 @@ export function filterAndSortOutreachRecords(
 
   return sorted;
 }
+
+export type OutreachDeleteScope = "selected" | "brand" | "all";
+
+export interface DeleteOutreachRecordsInput {
+  scope: OutreachDeleteScope;
+  brandId?: string | null;
+  recordIds?: string[] | null;
+}
+
+export interface ValidatedDeleteOutreachInput {
+  scope: OutreachDeleteScope;
+  brandId: string | null;
+  recordIds: string[];
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validates input parameters for deleting single, brand-scoped, or all
+ * organization outreach records.
+ */
+export function validateDeleteOutreachInput(
+  input: DeleteOutreachRecordsInput
+): ValidationResult<ValidatedDeleteOutreachInput> {
+  if (
+    input.scope !== "selected" &&
+    input.scope !== "brand" &&
+    input.scope !== "all"
+  ) {
+    return {
+      ok: false,
+      error: "Deletion scope must be selected, brand, or all.",
+    };
+  }
+
+  if (input.scope === "brand") {
+    const brandId = input.brandId?.trim() ?? "";
+    if (!UUID_REGEX.test(brandId)) {
+      return {
+        ok: false,
+        error: "A valid brand workspace is required to clear brand outreach records.",
+      };
+    }
+    return {
+      ok: true,
+      data: { scope: "brand", brandId, recordIds: [] },
+    };
+  }
+
+  if (input.scope === "selected") {
+    const rawIds = Array.isArray(input.recordIds) ? input.recordIds : [];
+    const deduped = Array.from(
+      new Set(rawIds.map((id) => id.trim()).filter(Boolean))
+    );
+    if (deduped.length === 0) {
+      return {
+        ok: false,
+        error: "Select at least one outreach record to delete.",
+      };
+    }
+    if (deduped.some((id) => !UUID_REGEX.test(id))) {
+      return {
+        ok: false,
+        error: "One or more selected outreach record IDs are invalid.",
+      };
+    }
+    return {
+      ok: true,
+      data: { scope: "selected", brandId: null, recordIds: deduped },
+    };
+  }
+
+  return {
+    ok: true,
+    data: { scope: "all", brandId: null, recordIds: [] },
+  };
+}

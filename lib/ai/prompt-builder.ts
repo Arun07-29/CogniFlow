@@ -75,6 +75,7 @@ export interface GroundedGenerationContext {
   messageType: OutreachMessageType;
   tone: AiMessageTone;
   additionalFocus?: string | null;
+  customMessage?: string | null;
 }
 
 export interface BuiltAiPrompt {
@@ -85,6 +86,7 @@ export interface BuiltAiPrompt {
 }
 
 const MAX_ADDITIONAL_FOCUS_LENGTH = 500;
+const MAX_CUSTOM_MESSAGE_LENGTH = 2000;
 const MAX_GENERATED_MESSAGE_LENGTH = 4000;
 
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
@@ -135,6 +137,29 @@ export function sanitizeAdditionalFocus(
   return { ok: true, data: redactSensitivePii(trimmed) };
 }
 
+/**
+ * Validates and redacts an optional ready-made custom Instagram DM supplied by
+ * the user as a starting template or reference for AI-generated drafts.
+ */
+export function sanitizeCustomMessage(
+  raw: string | null | undefined
+): { ok: true; data: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) {
+    return { ok: true, data: null };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, data: null };
+  }
+  if (trimmed.length > MAX_CUSTOM_MESSAGE_LENGTH) {
+    return {
+      ok: false,
+      error: `Custom reference message must be ${MAX_CUSTOM_MESSAGE_LENGTH.toLocaleString("en-US")} characters or fewer.`,
+    };
+  }
+  return { ok: true, data: redactSensitivePii(trimmed) };
+}
+
 function formatMetricLine(label: string, value: number | null, suffix = ""): string {
   if (value === null || value === undefined) {
     return `- ${label}: Not recorded (do not mention or estimate)`;
@@ -158,6 +183,7 @@ export function buildGroundedPrompts(
   const safeTerms = redactSensitivePii(ctx.brand.collaborationTerms);
   const safeCampaignDesc = redactSensitivePii(ctx.campaign?.description);
   const safeFocus = redactSensitivePii(ctx.additionalFocus);
+  const safeCustomMessage = redactSensitivePii(ctx.customMessage);
 
   const systemPrompt = [
     "You are an expert influencer partnerships copywriter crafting concise, authentic Instagram Direct Messages (DMs).",
@@ -219,6 +245,16 @@ export function buildGroundedPrompts(
         ]
       : [];
 
+  const customReferenceLines = safeCustomMessage
+    ? [
+        `USER-SUPPLIED CUSTOM REFERENCE MESSAGE:`,
+        `Use the ready-made Instagram message below as your creative starting point and structural/style reference. Adapt and tailor it for ${ctx.influencer.name} and ${ctx.brand.name} in the requested tone while strictly honoring all factual grounding rules (do NOT copy unverified claims):`,
+        `"""`,
+        safeCustomMessage,
+        `"""`,
+      ]
+    : [];
+
   const taskLines = [
     `GENERATION PARAMETERS:`,
     `- Message Type: ${
@@ -231,6 +267,7 @@ export function buildGroundedPrompts(
     safeFocus
       ? `- Admin Optional Angle / Focus: ${safeFocus}`
       : `- Admin Optional Angle / Focus: None`,
+    ...(customReferenceLines.length > 0 ? ["", ...customReferenceLines] : []),
     "",
     `Return ONLY raw JSON (no markdown commentary outside JSON):`,
     `{`,
@@ -257,6 +294,8 @@ export function buildGroundedPrompts(
     message_type: ctx.messageType,
     tone: ctx.tone,
     additional_focus: safeFocus,
+    has_custom_message: Boolean(safeCustomMessage),
+    custom_message_preview: safeCustomMessage ? safeCustomMessage.slice(0, 240) : null,
     outreach_record_id: ctx.outreachRecordId,
     outreach_status: ctx.outreachStatus,
     privacy_minimized: true,

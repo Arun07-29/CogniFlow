@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { verifyAdminSession } from "@/lib/auth";
+import { sanitizeDatabaseError } from "@/lib/db-errors";
 import { createClient } from "@/lib/supabase/server";
 import { ACTIVE_BRAND_COOKIE } from "@/lib/workspace";
 
@@ -45,7 +46,9 @@ export async function setActiveBrandAction(
     if (error || !brand) {
       return {
         success: false,
-        error: error?.message || "Brand workspace not found.",
+        error: error
+          ? sanitizeDatabaseError(error, "Unable to verify brand workspace.")
+          : "Brand workspace not found.",
       };
     }
 
@@ -64,10 +67,10 @@ export async function setActiveBrandAction(
   } catch (err) {
     return {
       success: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Failed to update active brand workspace.",
+      error: sanitizeDatabaseError(
+        err,
+        "Failed to update active brand workspace."
+      ),
     };
   }
 }

@@ -58,7 +58,7 @@ export function PipelineBreakdown({
         </div>
         <Link
           href={outreachHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
         >
           Manage Outreach
           <ArrowUpRight className="size-3" />

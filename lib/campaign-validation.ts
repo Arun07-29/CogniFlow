@@ -41,6 +41,19 @@ export interface BrandProfileInputPayload {
   collaborationTerms?: string | null;
 }
 
+export interface CreateBrandInputPayload {
+  name: string;
+  industry?: string | null;
+  websiteUrl?: string | null;
+}
+
+export interface ValidatedCreateBrandPayload {
+  name: string;
+  slug: string;
+  industry: string | null;
+  websiteUrl: string | null;
+}
+
 export interface ValidatedBrandProfilePayload {
   industry: string | null;
   websiteUrl: string | null;
@@ -235,3 +248,75 @@ export function validateBrandProfilePayload(
 }
 
 export type BrandSummaryMap = ReadonlyMap<string, Pick<Brand, "id" | "name">>;
+
+/**
+ * Generates an internal URL-safe slug matching the DB check constraint `^[a-z0-9-]+$`.
+ */
+export function generateBrandSlug(name: string): string {
+  const normalized = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return normalized || "brand";
+}
+
+/**
+ * Validates input payload for creating a new client brand workspace.
+ */
+export function validateCreateBrandPayload(
+  input: CreateBrandInputPayload
+): { ok: true; data: ValidatedCreateBrandPayload } | { ok: false; error: string } {
+  const name = input.name?.trim() || "";
+  if (!name) {
+    return { ok: false, error: "Brand name is required." };
+  }
+  if (name.length > 255) {
+    return { ok: false, error: "Brand name must be 255 characters or fewer." };
+  }
+
+  const slug = generateBrandSlug(name);
+  if (!/^[a-z0-9-]+$/.test(slug) || slug.length > 240) {
+    return {
+      ok: false,
+      error: "Brand name must contain alphanumeric characters.",
+    };
+  }
+
+  const industry = input.industry?.trim() || null;
+  if (industry && industry.length > 100) {
+    return { ok: false, error: "Industry must be 100 characters or fewer." };
+  }
+
+  const rawWebsite = input.websiteUrl?.trim() || null;
+  let websiteUrl: string | null = null;
+  if (rawWebsite) {
+    try {
+      const parsed = new URL(rawWebsite);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+        return {
+          ok: false,
+          error: "Brand website URL must start with https:// or http://.",
+        };
+      }
+      websiteUrl = parsed.toString();
+    } catch {
+      return {
+        ok: false,
+        error: "Please enter a valid brand website URL (e.g. https://example.com).",
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    data: {
+      name,
+      slug,
+      industry,
+      websiteUrl,
+    },
+  };
+}

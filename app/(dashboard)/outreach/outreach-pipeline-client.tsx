@@ -16,18 +16,25 @@ import {
   CalendarClock,
   Info,
   ArrowUpDown,
+  Trash2,
+  AlertTriangle,
+  Check,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/layout/workspace-provider";
-import { updateOutreachRecordAction } from "@/lib/actions/outreach";
+import {
+  deleteOutreachRecordsAction,
+  updateOutreachRecordAction,
+} from "@/lib/actions/outreach";
 import {
   CANONICAL_OUTREACH_STATUSES,
   OUTREACH_STATUS_LABELS,
   computeOutreachStageCounts,
   filterAndSortOutreachRecords,
   type OutreachFollowUpFilter,
+  type OutreachDeleteScope,
 } from "@/lib/outreach-validation";
 import { OutreachStatusBadge } from "./outreach-status-badge";
 import { OutreachThreadModal } from "./outreach-thread-modal";
@@ -97,7 +104,15 @@ export function OutreachPipelineClient({
 
   const [inlineBusyId, setInlineBusyId] = React.useState<string | null>(null);
   const [inlineError, setInlineError] = React.useState<string | null>(null);
+  const [inlineSuccess, setInlineSuccess] = React.useState<string | null>(null);
   const [activeThreadId, setActiveThreadId] = React.useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
+  const [deleteDialog, setDeleteDialog] = React.useState<{
+    mode: "single" | "selected" | "all";
+    targetRecord?: OutreachPipelineRecord;
+    bulkScope: OutreachDeleteScope;
+  } | null>(null);
+  const [isDeletingRecords, setIsDeletingRecords] = React.useState(false);
 
   const navigateWithParams = React.useCallback(
     (nextScope: OutreachScopeMode, nextArchived: boolean) => {
@@ -226,6 +241,99 @@ export function OutreachPipelineClient({
   const activeBrandCount =
     activeBrand ? (brandCounts[activeBrand.id] ?? 0) : 0;
 
+  const visibleSelectedCount = React.useMemo(
+    () => filteredRecords.filter((rec) => selectedIds.has(rec.id)).length,
+    [filteredRecords, selectedIds]
+  );
+
+  const allFilteredSelected =
+    filteredRecords.length > 0 && visibleSelectedCount === filteredRecords.length;
+
+  const toggleRowSelected = (recordId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(recordId)) {
+        next.delete(recordId);
+      } else {
+        next.add(recordId);
+      }
+      return next;
+    });
+  };
+
+  const toggleAllFilteredSelected = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const rec of filteredRecords) next.delete(rec.id);
+      } else {
+        for (const rec of filteredRecords) next.add(rec.id);
+      }
+      return next;
+    });
+  };
+
+  const openClearAllDialog = () => {
+    setInlineError(null);
+    setInlineSuccess(null);
+    const defaultScope: OutreachDeleteScope =
+      scopeMode === "brand" && activeBrand && activeBrandCount > 0
+        ? "brand"
+        : "all";
+    setDeleteDialog({ mode: "all", bulkScope: defaultScope });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteDialog) return;
+    setInlineError(null);
+    setInlineSuccess(null);
+    setIsDeletingRecords(true);
+
+    try {
+      let res;
+      if (deleteDialog.mode === "single" && deleteDialog.targetRecord) {
+        res = await deleteOutreachRecordsAction({
+          scope: "selected",
+          recordIds: [deleteDialog.targetRecord.id],
+        });
+      } else if (deleteDialog.mode === "selected") {
+        const targetIds = Array.from(selectedIds);
+        res = await deleteOutreachRecordsAction({
+          scope: "selected",
+          recordIds: targetIds,
+        });
+      } else if (deleteDialog.bulkScope === "brand" && activeBrand) {
+        res = await deleteOutreachRecordsAction({
+          scope: "brand",
+          brandId: activeBrand.id,
+        });
+      } else {
+        res = await deleteOutreachRecordsAction({
+          scope: "all",
+        });
+      }
+
+      if (!res.success) {
+        setInlineError(res.error || "Failed to delete outreach records.");
+        setDeleteDialog(null);
+        return;
+      }
+
+      const deleted = res.deletedCount ?? 0;
+      setSelectedIds(new Set());
+      setDeleteDialog(null);
+      setInlineSuccess(
+        `Deleted ${deleted} outreach ${deleted === 1 ? "record" : "records"}.`
+      );
+      router.refresh();
+    } catch {
+      setInlineError("Unexpected error deleting outreach records.");
+      setDeleteDialog(null);
+    } finally {
+      setIsDeletingRecords(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
@@ -255,7 +363,35 @@ export function OutreachPipelineClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedIds.size > 0 && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isDeletingRecords || isSwitchingScope}
+              onClick={() =>
+                setDeleteDialog({ mode: "selected", bulkScope: "selected" })
+              }
+              className="gap-1.5 text-xs h-8"
+            >
+              <Trash2 className="size-3.5" />
+              <span>Delete Selected ({selectedIds.size})</span>
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={totalOutreachCount === 0 || isDeletingRecords || isSwitchingScope}
+            onClick={openClearAllDialog}
+            className="gap-1.5 text-xs h-8"
+          >
+            <Trash2 className="size-3.5" />
+            <span>Clear All Records</span>
+          </Button>
+
           <Button
             type="button"
             variant={showFilters || hasActiveFilters ? "secondary" : "outline"}
@@ -264,14 +400,14 @@ export function OutreachPipelineClient({
             className="gap-1.5 text-xs h-8"
           >
             <Filter className="size-3.5" />
-            <span>Filter & Sort</span>
+            <span>Filter &amp; Sort</span>
           </Button>
         </div>
       </div>
 
       {/* Explicit Manual Workflow Banner */}
       <div className="flex items-start gap-2.5 rounded-xl border border-border/80 bg-card px-4 py-3 text-xs text-muted-foreground shadow-xs">
-        <Info className="size-4 text-primary shrink-0 mt-0.5" />
+        <Info className="size-4 text-foreground shrink-0 mt-0.5" />
         <span>
           <strong className="text-foreground">Manual Outreach Workflow:</strong>{" "}
           CogniFlow never sends Instagram DMs or scrapes inboxes automatically.
@@ -309,7 +445,21 @@ export function OutreachPipelineClient({
         })}
       </div>
 
-      {/* Inline Action Error */}
+      {/* Inline Action Feedback & Errors */}
+      {inlineSuccess && (
+        <div className="flex items-start gap-2 rounded-lg border border-foreground/20 bg-accent p-3 text-xs text-foreground font-medium">
+          <Check className="size-4 shrink-0 mt-0.5" />
+          <span className="flex-1">{inlineSuccess}</span>
+          <button
+            type="button"
+            onClick={() => setInlineSuccess(null)}
+            aria-label="Dismiss notification"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
+
       {inlineError && (
         <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
           <AlertCircle className="size-4 shrink-0 mt-0.5" />
@@ -355,15 +505,15 @@ export function OutreachPipelineClient({
                       aria-selected={scopeMode === "brand"}
                       disabled={isSwitchingScope}
                       onClick={() => navigateWithParams("brand", includeArchived)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         scopeMode === "brand"
-                          ? "bg-background text-foreground shadow-xs"
+                          ? "bg-primary text-primary-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Building2 className="size-3.5 text-primary" />
+                      <Building2 className="size-3.5" />
                       <span>{activeBrand.name}</span>
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                      <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
                         {activeBrandCount}
                       </span>
                     </button>
@@ -375,15 +525,15 @@ export function OutreachPipelineClient({
                     aria-selected={scopeMode === "all"}
                     disabled={isSwitchingScope}
                     onClick={() => navigateWithParams("all", includeArchived)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       scopeMode === "all"
-                        ? "bg-background text-foreground shadow-xs"
+                        ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <Layers className="size-3.5 text-primary" />
+                    <Layers className="size-3.5" />
                     <span>All Brands</span>
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                    <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
                       {totalOutreachCount}
                     </span>
                   </button>
@@ -626,11 +776,20 @@ export function OutreachPipelineClient({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-border/60 bg-muted/30 text-muted-foreground font-medium">
+                    <th className="py-3 pl-4 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={toggleAllFilteredSelected}
+                        aria-label="Select all visible outreach records"
+                        className="rounded border-border cursor-pointer"
+                      />
+                    </th>
                     <th className="py-3 px-4">Creator</th>
-                    <th className="py-3 px-4">Brand & Campaign</th>
+                    <th className="py-3 px-4">Brand &amp; Campaign</th>
                     <th className="py-3 px-4">Outreach Status</th>
                     <th className="py-3 px-4">Messages</th>
-                    <th className="py-3 px-4">Follow-up & Updated</th>
+                    <th className="py-3 px-4">Follow-up &amp; Updated</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -640,12 +799,24 @@ export function OutreachPipelineClient({
                       Boolean(rec.nextFollowUpDate) &&
                       rec.nextFollowUpDate! <= todayIsoDate;
                     const isRowUpdating = inlineBusyId === rec.id;
+                    const isChecked = selectedIds.has(rec.id);
 
                     return (
                       <tr
                         key={rec.id}
-                        className="hover:bg-muted/20 transition-colors"
+                        className={`hover:bg-muted/20 transition-colors ${
+                          isChecked ? "bg-accent/35" : ""
+                        }`}
                       >
+                        <td className="py-3.5 pl-4 pr-2">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleRowSelected(rec.id)}
+                            aria-label={`Select outreach record for ${rec.influencerName}`}
+                            className="rounded border-border cursor-pointer"
+                          />
+                        </td>
                         {/* Creator */}
                         <td className="py-3.5 px-4">
                           <div className="flex flex-col min-w-0">
@@ -656,9 +827,9 @@ export function OutreachPipelineClient({
                               href={rec.influencerProfileUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary font-mono transition-colors w-fit"
+                              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground font-mono transition-colors w-fit"
                             >
-                              <Camera className="size-3 text-pink-500 shrink-0" />
+                              <Camera className="size-3 text-foreground shrink-0" />
                               <span>{rec.influencerHandle}</span>
                               <ExternalLink className="size-2.5 shrink-0" />
                             </a>
@@ -673,7 +844,7 @@ export function OutreachPipelineClient({
                                 {rec.brandName}
                               </Badge>
                               {rec.fitScore !== null && (
-                                <span className="text-[10px] font-mono text-primary">
+                                <span className="text-[10px] font-mono text-foreground font-semibold">
                                   Fit {rec.fitScore}
                                 </span>
                               )}
@@ -798,16 +969,38 @@ export function OutreachPipelineClient({
 
                         {/* Actions */}
                         <td className="py-3.5 px-4 text-right">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => setActiveThreadId(rec.id)}
-                            className="text-xs gap-1"
-                          >
-                            <MessageSquareText className="size-3" />
-                            <span>Manage Thread</span>
-                          </Button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setActiveThreadId(rec.id)}
+                              className="text-xs gap-1"
+                            >
+                              <MessageSquareText className="size-3" />
+                              <span>Manage Thread</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              disabled={isDeletingRecords}
+                              onClick={() => {
+                                setInlineError(null);
+                                setInlineSuccess(null);
+                                setDeleteDialog({
+                                  mode: "single",
+                                  targetRecord: rec,
+                                  bulkScope: "selected",
+                                });
+                              }}
+                              aria-label={`Delete outreach record for ${rec.influencerName}`}
+                              title="Delete outreach record"
+                              className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -827,6 +1020,145 @@ export function OutreachPipelineClient({
           onClose={() => setActiveThreadId(null)}
           onUpdated={() => router.refresh()}
         />
+      )}
+
+      {deleteDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-outreach-dialog-title"
+        >
+          <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive/15 text-destructive">
+                <AlertTriangle className="size-4.5" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h2
+                  id="delete-outreach-dialog-title"
+                  className="text-sm font-bold text-foreground"
+                >
+                  {deleteDialog.mode === "single"
+                    ? "Delete Outreach Record"
+                    : deleteDialog.mode === "selected"
+                    ? `Delete ${selectedIds.size} Selected Records`
+                    : "Clear Outreach Records"}
+                </h2>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {deleteDialog.mode === "single" && deleteDialog.targetRecord ? (
+                    <>
+                      Permanently remove the outreach record for{" "}
+                      <strong className="text-foreground">
+                        {deleteDialog.targetRecord.influencerName}
+                      </strong>{" "}
+                      ({deleteDialog.targetRecord.brandName}), including its
+                      messages and AI drafts.
+                    </>
+                  ) : deleteDialog.mode === "selected" ? (
+                    <>
+                      Permanently delete{" "}
+                      <strong className="text-foreground">
+                        {selectedIds.size}
+                      </strong>{" "}
+                      selected outreach records along with their message history
+                      and AI draft logs.
+                    </>
+                  ) : (
+                    <>
+                      Remove existing influencer outreach records, message
+                      threads, and AI draft logs. Creator profiles remain safely
+                      in your Influencers roster.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {deleteDialog.mode === "all" && (
+              <div className="mt-4 flex flex-col gap-2 text-xs">
+                {activeBrand && activeBrandCount > 0 && (
+                  <label className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 cursor-pointer hover:bg-muted/30">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="clear-outreach-scope"
+                        checked={deleteDialog.bulkScope === "brand"}
+                        onChange={() =>
+                          setDeleteDialog((prev) =>
+                            prev ? { ...prev, bulkScope: "brand" } : prev
+                          )
+                        }
+                      />
+                      <span className="font-semibold text-foreground">
+                        Only {activeBrand.name}
+                      </span>
+                    </div>
+                    <Badge variant="outline" className="font-mono text-[11px]">
+                      {activeBrandCount}{" "}
+                      {activeBrandCount === 1 ? "record" : "records"}
+                    </Badge>
+                  </label>
+                )}
+
+                <label className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 cursor-pointer hover:bg-muted/30">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="clear-outreach-scope"
+                      checked={deleteDialog.bulkScope === "all"}
+                      onChange={() =>
+                        setDeleteDialog((prev) =>
+                          prev ? { ...prev, bulkScope: "all" } : prev
+                        )
+                      }
+                    />
+                    <span className="font-semibold text-foreground">
+                      All outreach records across all brands
+                    </span>
+                  </div>
+                  <Badge variant="destructive" className="font-mono text-[11px]">
+                    {totalOutreachCount}{" "}
+                    {totalOutreachCount === 1 ? "record" : "records"}
+                  </Badge>
+                </label>
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2 border-t border-border/70 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDeletingRecords}
+                onClick={() => setDeleteDialog(null)}
+                className="h-8 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={isDeletingRecords}
+                onClick={handleConfirmDelete}
+                className="h-8 text-xs font-semibold gap-1.5"
+              >
+                {isDeletingRecords ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="size-3.5" />
+                    <span>Confirm Delete</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

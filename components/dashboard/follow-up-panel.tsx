@@ -54,7 +54,7 @@ export function FollowUpPanel({
           </div>
           <Link
             href={outreachHref}
-            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
           >
             Open Outreach
             <ArrowUpRight className="size-3" />
@@ -65,9 +65,9 @@ export function FollowUpPanel({
           <button
             type="button"
             onClick={() => setTab("due")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
               tab === "due"
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-foreground bg-primary text-primary-foreground shadow-2xs"
                 : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -81,9 +81,9 @@ export function FollowUpPanel({
           <button
             type="button"
             onClick={() => setTab("upcoming")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
               tab === "upcoming"
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-foreground bg-primary text-primary-foreground shadow-2xs"
                 : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
             }`}
           >

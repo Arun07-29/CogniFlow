@@ -33,7 +33,7 @@ function ConversionRateCard({ rate }: { rate: DashboardConversionRate }) {
         <span className="text-xs font-semibold text-foreground">
           {rate.label}
         </span>
-        <TrendingUp className="size-3.5 text-primary shrink-0" />
+        <TrendingUp className="size-3.5 text-foreground shrink-0" />
       </div>
       <div className="flex items-baseline gap-2">
         <span className="text-2xl font-bold font-mono text-foreground">
@@ -126,7 +126,7 @@ export function PerformanceAnalytics({
                       <tr
                         key={brand.brandId}
                         className={
-                          isFocused ? "bg-primary/5" : "hover:bg-muted/20"
+                          isFocused ? "bg-accent/70" : "hover:bg-muted/20"
                         }
                       >
                         <td className="py-3 px-4">
@@ -158,7 +158,7 @@ export function PerformanceAnalytics({
                         <td className="py-3 px-3 text-right font-mono">
                           {brand.respondedCount}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono text-primary font-semibold">
+                        <td className="py-3 px-3 text-right font-mono text-foreground font-bold">
                           {brand.collaboratingCount}
                         </td>
                         <td className="py-3 px-4 text-right font-mono">

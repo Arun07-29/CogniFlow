@@ -6,11 +6,14 @@ import { isValidUuid } from "@/lib/influencer-validation";
 import {
   isCanonicalOutreachStatus,
   isOutreachMessageType,
+  validateDeleteOutreachInput,
   validateFollowUpDate,
   validateMessageBody,
   validateMessageLifecycleAction,
   validateOutreachNotes,
+  type DeleteOutreachRecordsInput,
 } from "@/lib/outreach-validation";
+import { sanitizeDatabaseError } from "@/lib/db-errors";
 import { createClient } from "@/lib/supabase/server";
 import type {
   CanonicalOutreachStatus,
@@ -888,6 +891,170 @@ export async function deleteOutreachDraftAction(
       success: false,
       error:
         err instanceof Error ? err.message : "Failed to delete draft message.",
+    };
+  }
+}
+
+export interface DeleteOutreachRecordsResult {
+  success: boolean;
+  deletedCount?: number;
+  error?: string;
+}
+
+/**
+ * Deletes specific outreach records, all outreach records in a brand workspace,
+ * or all outreach records across the organization. Uses admin_delete_outreach_records
+ * when deployed, and safely falls back to RLS-scoped direct delete otherwise.
+ */
+export async function deleteOutreachRecordsAction(
+  input: DeleteOutreachRecordsInput
+): Promise<DeleteOutreachRecordsResult> {
+  const session = await verifyAdminSession();
+  if (!session.isAuthenticated || !session.isAdmin || !session.organizationId) {
+    return {
+      success: false,
+      error: session.error || "Administrator authentication required.",
+    };
+  }
+
+  const validation = validateDeleteOutreachInput(input);
+  if (!validation.ok) {
+    return { success: false, error: validation.error };
+  }
+
+  const { scope, brandId, recordIds } = validation.data;
+
+  try {
+    const supabase = await createClient();
+
+    if (scope === "brand" && brandId) {
+      const { data: brandRow, error: brandError } = await supabase
+        .from("brands")
+        .select("id")
+        .eq("id", brandId)
+        .eq("organization_id", session.organizationId)
+        .maybeSingle<{ id: string }>();
+
+      if (brandError) {
+        return {
+          success: false,
+          error: sanitizeDatabaseError(brandError, "Unable to verify brand workspace."),
+        };
+      }
+      if (!brandRow) {
+        return {
+          success: false,
+          error: "Brand workspace not found in your organization.",
+        };
+      }
+    }
+
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      "admin_delete_outreach_records",
+      {
+        p_scope: scope,
+        p_brand_id: scope === "brand" ? brandId : null,
+        p_record_ids: scope === "selected" ? recordIds : null,
+      }
+    );
+
+    if (!rpcError) {
+      const parsedCount =
+        rpcData &&
+        typeof rpcData === "object" &&
+        "deleted_count" in rpcData &&
+        typeof (rpcData as { deleted_count?: unknown }).deleted_count === "number"
+          ? (rpcData as { deleted_count: number }).deleted_count
+          : 0;
+
+      revalidatePath("/outreach");
+      revalidatePath("/dashboard");
+      revalidatePath("/influencers");
+      revalidatePath("/ai-studio");
+      revalidatePath("/showcase");
+
+      return { success: true, deletedCount: parsedCount };
+    }
+
+    const errCode = (rpcError as { code?: string }).code ?? "";
+    const errMsg = rpcError.message ?? "";
+    const isRpcMissing =
+      errCode === "PGRST202" ||
+      errCode === "42883" ||
+      errMsg.toLowerCase().includes("could not find the function") ||
+      errMsg.toLowerCase().includes("does not exist");
+
+    if (!isRpcMissing) {
+      return {
+        success: false,
+        error: sanitizeDatabaseError(rpcError, "Failed to delete outreach records."),
+      };
+    }
+
+    // Fallback when migration SQL has not yet added admin_delete_outreach_records
+    let deletedCount = 0;
+
+    if (scope === "selected") {
+      const { data: deletedRows, error: delError } = await supabase
+        .from("outreach_records")
+        .delete()
+        .eq("organization_id", session.organizationId)
+        .in("id", recordIds)
+        .select("id");
+
+      if (delError) {
+        if (delError.message?.toLowerCase().includes("permanent and cannot be deleted")) {
+          return {
+            success: false,
+            error:
+              "One or more selected records contain historical sent messages. Run the latest SQL migration (20261209000000_rundown_brands_and_showcase_daily_progress.sql) in Supabase SQL Editor to enable full record clearing.",
+          };
+        }
+        return {
+          success: false,
+          error: sanitizeDatabaseError(delError, "Failed to delete outreach record."),
+        };
+      }
+      deletedCount = deletedRows?.length ?? 0;
+    } else {
+      let query = supabase
+        .from("outreach_records")
+        .delete()
+        .eq("organization_id", session.organizationId);
+
+      if (scope === "brand" && brandId) {
+        query = query.eq("brand_id", brandId);
+      }
+
+      const { data: deletedRows, error: delError } = await query.select("id");
+
+      if (delError) {
+        if (delError.message?.toLowerCase().includes("permanent and cannot be deleted")) {
+          return {
+            success: false,
+            error:
+              "Some records have sent Instagram message history protected by the database trigger. Apply 20261209000000_rundown_brands_and_showcase_daily_progress.sql (or reset_operational_data.sql) in Supabase SQL Editor first to clear all records.",
+          };
+        }
+        return {
+          success: false,
+          error: sanitizeDatabaseError(delError, "Failed to clear outreach records."),
+        };
+      }
+      deletedCount = deletedRows?.length ?? 0;
+    }
+
+    revalidatePath("/outreach");
+    revalidatePath("/dashboard");
+    revalidatePath("/influencers");
+    revalidatePath("/ai-studio");
+    revalidatePath("/showcase");
+
+    return { success: true, deletedCount };
+  } catch (err) {
+    return {
+      success: false,
+      error: sanitizeDatabaseError(err, "Failed to delete outreach records."),
     };
   }
 }

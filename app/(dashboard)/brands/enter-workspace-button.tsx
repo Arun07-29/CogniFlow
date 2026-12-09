@@ -15,15 +15,15 @@ export function EnterWorkspaceButton({ brandId }: EnterWorkspaceButtonProps) {
 
   return (
     <Button
-      variant={isActive ? "secondary" : "outline"}
+      variant={isActive ? "default" : "outline"}
       size="sm"
       disabled={isUpdating || isActive}
       onClick={() => selectBrand(brandId)}
-      className="w-full text-xs h-8"
+      className="w-full text-xs h-8 font-semibold"
     >
       {isActive ? (
         <>
-          <Check className="size-3.5 mr-1 text-primary" />
+          <Check className="size-3.5 mr-1" />
           <span>Active Workspace</span>
         </>
       ) : (

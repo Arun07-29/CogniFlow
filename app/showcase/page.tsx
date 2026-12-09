@@ -5,21 +5,33 @@ import Link from "next/link";
 // validation so Next.js does not error during build.
 export const instant = false;
 import {
-  Layers,
-  ShieldCheck,
   Users,
   Building2,
   Megaphone,
-  CheckCircle2,
   ArrowRight,
   TrendingUp,
   Clock,
   ExternalLink,
+  CalendarDays,
+  Send,
+  UserPlus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { createClient } from "@/lib/supabase/server";
+import {
+  formatShowcaseDateLabel,
+  normalizeShowcaseDateWiseProgress,
+  type ShowcaseDailyProgressRow,
+} from "@/lib/showcase-progress";
 import {
   InfluencerDirectory,
   type ShowcaseInfluencer,
@@ -32,7 +44,7 @@ interface ShowcaseData {
   brand_breakdowns: Array<{
     brand_name: string;
     brand_slug: string;
-    industry: string;
+    industry: string | null;
     influencer_count: number;
     active_campaigns: number;
   }>;
@@ -42,11 +54,8 @@ interface ShowcaseData {
     active_campaigns: number;
     completed_campaigns: number;
   };
-  completed_milestones: Array<{
-    milestone: string;
-    status: string;
-  }>;
   influencer_directory: ShowcaseInfluencer[];
+  date_wise_progress: ShowcaseDailyProgressRow[];
 }
 
 const EMPTY_SHOWCASE_DATA: ShowcaseData = {
@@ -70,20 +79,20 @@ const EMPTY_SHOWCASE_DATA: ShowcaseData = {
     active_campaigns: 0,
     completed_campaigns: 0,
   },
-  completed_milestones: [],
   influencer_directory: [],
+  date_wise_progress: [],
 };
 
-const PIPELINE_STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  not_contacted: { label: "Not Contacted", color: "text-muted-foreground bg-muted/60" },
-  draft_ready: { label: "Draft Ready", color: "text-amber-600 bg-amber-500/10 border-amber-500/20" },
-  sent: { label: "Sent (Instagram)", color: "text-blue-600 bg-blue-500/10 border-blue-500/20" },
-  seen: { label: "Seen", color: "text-indigo-600 bg-indigo-500/10 border-indigo-500/20" },
-  replied: { label: "Replied", color: "text-purple-600 bg-purple-500/10 border-purple-500/20" },
-  interested: { label: "Interested", color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20" },
-  not_interested: { label: "Not Interested", color: "text-rose-600 bg-rose-500/10 border-rose-500/20" },
-  follow_up_needed: { label: "Follow-Up Needed", color: "text-orange-600 bg-orange-500/10 border-orange-500/20" },
-  collaborating: { label: "Collaborating", color: "text-primary bg-primary/10 border-primary/20" },
+const PIPELINE_STATUS_LABELS: Record<string, { label: string }> = {
+  not_contacted: { label: "Not Contacted" },
+  draft_ready: { label: "Draft Ready" },
+  sent: { label: "Sent (Instagram)" },
+  seen: { label: "Seen" },
+  replied: { label: "Replied" },
+  interested: { label: "Interested" },
+  not_interested: { label: "Not Interested" },
+  follow_up_needed: { label: "Follow-Up Needed" },
+  collaborating: { label: "Collaborating" },
 };
 
 export default async function ShowcasePage() {
@@ -113,55 +122,41 @@ export default async function ShowcasePage() {
         brand_breakdowns: Array.isArray(rpcData.brand_breakdowns)
           ? rpcData.brand_breakdowns
           : [],
-        completed_milestones: Array.isArray(rpcData.completed_milestones)
-          ? rpcData.completed_milestones
-          : [],
         influencer_directory: Array.isArray(rpcData.influencer_directory)
           ? rpcData.influencer_directory
+          : [],
+        date_wise_progress: Array.isArray(rpcData.date_wise_progress)
+          ? rpcData.date_wise_progress
           : [],
       };
       if (showcaseData.project_status === "Pending Initialization") {
         showcaseUnavailableReason =
-          "The agency organization is not yet provisioned in Supabase. No metrics are available.";
+          "The agency workspace is not yet initialized. No metrics are available.";
       }
     } else {
       showcaseUnavailableReason =
-        "Public showcase RPC returned no data. No metrics are available.";
+        "Public showcase service returned no data. No metrics are available.";
     }
   } catch {
     showcaseData = EMPTY_SHOWCASE_DATA;
     showcaseUnavailableReason =
-      "Unable to reach Supabase showcase service right now. Showing zeroed uninitialized state.";
+      "Unable to reach showcase data service right now. Showing zeroed state.";
   }
+
+  const brandNames = showcaseData.brand_breakdowns.map((b) => b.brand_name);
+  const dailySummary = normalizeShowcaseDateWiseProgress(
+    showcaseData.date_wise_progress
+  );
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
-      {/* Top Public Header */}
-      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border/80 bg-background/80 px-4 md:px-8 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <Layers className="size-4.5" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-sm tracking-tight text-foreground">
-              CogniFlow
-            </span>
-            <Badge
-              variant="outline"
-              className="text-[10px] px-2 py-0.5 border-primary/30 bg-primary/5 text-primary flex items-center gap-1"
-            >
-              <ShieldCheck className="size-3" />
-              Public Progress Showcase
-            </Badge>
-          </div>
-        </div>
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-background/95 px-4 md:px-8 backdrop-blur-md">
+        <BrandLogo size="md" />
 
         <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-block text-[11px] text-muted-foreground">
-            Teammate Read-Only View
-          </span>
           <Link href="/login">
-            <Button size="sm" variant="outline" className="text-xs gap-1.5 h-8">
+            <Button size="sm" className="text-xs font-semibold gap-1.5 h-8">
               <span>Admin Login</span>
               <ArrowRight className="size-3" />
             </Button>
@@ -169,39 +164,40 @@ export default async function ShowcasePage() {
         </div>
       </header>
 
-      {/* Main Content Showcase */}
+      {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 flex flex-col gap-8">
         {showcaseUnavailableReason && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+          <div className="rounded-xl border border-foreground/20 bg-accent px-4 py-3 text-xs text-foreground">
             {showcaseUnavailableReason}
           </div>
         )}
 
-        {/* Banner Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl border border-border/80 bg-linear-to-r from-card via-card to-muted/20 shadow-xs">
+        {/* Overview Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl border border-border bg-card shadow-xs">
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
                 Outreach Pipeline Progress
               </span>
-              <Badge
-                variant="outline"
-                className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px]"
-              >
-                {showcaseData.project_status}
+              <Badge variant="default" className="text-[11px] font-semibold">
+                Live Tracker
               </Badge>
             </div>
             <p className="text-xs md:text-sm text-muted-foreground max-w-2xl">
-              Live aggregated metrics for the CogniFlow influencer outreach operations managing{" "}
-              <strong className="text-foreground">LA GLAMOR</strong>,{" "}
-              <strong className="text-foreground">Nukh</strong>, and{" "}
-              <strong className="text-foreground">Rinks</strong>. All individual creator contacts and
-              pitch messages remain confidential.
+              Live progress across{" "}
+              {brandNames.length > 0 ? (
+                <strong className="text-foreground">
+                  {brandNames.join(", ")}
+                </strong>
+              ) : (
+                "active brand workspaces"
+              )}
+              . Private creator contact details and internal notes remain confidential.
             </p>
           </div>
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
-            <Clock className="size-3.5" />
+            <Clock className="size-3.5 text-foreground" />
             <span>
               Updated:{" "}
               {showcaseData.generated_at
@@ -213,42 +209,54 @@ export default async function ShowcasePage() {
 
         {/* High-Level Aggregate KPI Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-border/80 bg-card shadow-xs">
+          <Card className="border-border bg-card shadow-xs">
             <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Total Creators
               </CardTitle>
-              <Users className="size-4 text-primary" />
+              <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <Users className="size-3.5" />
+              </div>
             </CardHeader>
             <CardContent className="p-4 pt-1">
               <div className="text-2xl font-bold tracking-tight text-foreground">
                 {showcaseData.total_influencers}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">Cataloged across active workspaces</p>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Uploaded across active workspaces
+              </p>
             </CardContent>
           </Card>
 
-          <Card className="border-border/80 bg-card shadow-xs">
+          <Card className="border-border bg-card shadow-xs">
             <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Client Workspaces
+                Brand Workspaces
               </CardTitle>
-              <Building2 className="size-4 text-primary" />
+              <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <Building2 className="size-3.5" />
+              </div>
             </CardHeader>
             <CardContent className="p-4 pt-1">
               <div className="text-2xl font-bold tracking-tight text-foreground">
                 {showcaseData.brand_breakdowns.length}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">LA GLAMOR, Nukh, Rinks</p>
+              <p className="text-[11px] text-muted-foreground mt-1 truncate">
+                {brandNames.length > 0
+                  ? brandNames.join(", ")
+                  : "No active workspaces"}
+              </p>
             </CardContent>
           </Card>
 
-          <Card className="border-border/80 bg-card shadow-xs">
+          <Card className="border-border bg-card shadow-xs">
             <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Active Campaigns
               </CardTitle>
-              <Megaphone className="size-4 text-primary" />
+              <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <Megaphone className="size-3.5" />
+              </div>
             </CardHeader>
             <CardContent className="p-4 pt-1">
               <div className="text-2xl font-bold tracking-tight text-foreground">
@@ -260,63 +268,166 @@ export default async function ShowcasePage() {
             </CardContent>
           </Card>
 
-          <Card className="border-border/80 bg-card shadow-xs">
+          <Card className="border-border bg-card shadow-xs">
             <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Outreach Velocity
+                Outreach Completed
               </CardTitle>
-              <TrendingUp className="size-4 text-emerald-500" />
+              <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <TrendingUp className="size-3.5" />
+              </div>
             </CardHeader>
             <CardContent className="p-4 pt-1">
               <div className="text-2xl font-bold tracking-tight text-foreground">
-                {Object.values(showcaseData.pipeline_summary).reduce((a, b) => a + b, 0)}
+                {dailySummary.totalOutreachCompleted}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">Total thread records in pipeline</p>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Completed Instagram outreach actions
+              </p>
             </CardContent>
           </Card>
         </div>
 
+        {/* Date-Wise Instagram Outreach Progress */}
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="p-5 pb-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <CalendarDays className="size-4" />
+              </div>
+              <div>
+                <CardTitle className="text-sm font-bold text-foreground">
+                  Date-Wise Instagram Outreach Progress
+                </CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">
+                  Chronological log of influencers uploaded vs. actual Instagram outreach completed each date
+                </CardDescription>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="text-[11px] gap-1 font-medium">
+                <UserPlus className="size-3" />
+                <span>Uploaded: {dailySummary.totalAdded}</span>
+              </Badge>
+              <Badge variant="default" className="text-[11px] gap-1 font-semibold">
+                <Send className="size-3" />
+                <span>Outreach Done: {dailySummary.totalOutreachCompleted}</span>
+              </Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-5">
+            {dailySummary.rows.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                No date-wise upload or Instagram outreach activity recorded yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/50 border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3 text-right">
+                        Influencers Uploaded / Added
+                      </th>
+                      <th className="px-4 py-3 text-right">
+                        Instagram Outreach Completed
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {dailySummary.rows.map((day) => (
+                      <tr
+                        key={day.date}
+                        className="hover:bg-accent/40 transition-colors"
+                      >
+                        <td className="px-4 py-3 font-medium text-foreground">
+                          <div className="flex items-center gap-2">
+                            <span>{formatShowcaseDateLabel(day.date)}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground">
+                              ({day.date})
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-semibold text-foreground">
+                          {day.influencers_added}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span
+                            className={
+                              day.outreach_completed > 0
+                                ? "inline-flex items-center rounded-md bg-primary px-2 py-0.5 font-mono font-bold text-primary-foreground"
+                                : "font-mono text-muted-foreground"
+                            }
+                          >
+                            {day.outreach_completed}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Brand Workspace Breakdown */}
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">Brand Workspace Roster Progress</h2>
-            <span className="text-xs text-muted-foreground">Aggregated creator & campaign distribution</span>
+            <h2 className="text-base font-bold text-foreground">
+              Brand Workspace Roster Progress
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              Aggregated creator &amp; campaign distribution
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {showcaseData.brand_breakdowns.length === 0 ? (
-              <Card className="md:col-span-3 border-border/80 bg-card shadow-xs">
+              <Card className="md:col-span-3 border-border bg-card shadow-xs">
                 <CardContent className="p-6 text-center text-xs text-muted-foreground">
                   No brand workspace breakdown data available yet.
                 </CardContent>
               </Card>
             ) : (
               showcaseData.brand_breakdowns.map((brand) => (
-              <Card key={brand.brand_slug} className="border-border/80 bg-card shadow-xs">
-                <CardHeader className="p-5 pb-3 border-b border-border/50">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-semibold text-foreground">
-                      {brand.brand_name}
-                    </CardTitle>
-                    <Badge variant="outline" className="text-[10px]">
-                      {brand.industry}
-                    </Badge>
-                  </div>
-                  <CardDescription className="text-xs font-mono text-muted-foreground">
-                    slug: {brand.brand_slug}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-5 flex flex-col gap-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Associated Creators</span>
-                    <span className="font-semibold text-foreground">{brand.influencer_count}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Active Campaigns</span>
-                    <span className="font-semibold text-foreground">{brand.active_campaigns}</span>
-                  </div>
-                </CardContent>
-              </Card>
+                <Card
+                  key={brand.brand_slug}
+                  className="border-border bg-card shadow-xs"
+                >
+                  <CardHeader className="p-5 pb-3 border-b border-border/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle className="text-sm font-bold text-foreground">
+                        {brand.brand_name}
+                      </CardTitle>
+                      {brand.industry && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          {brand.industry}
+                        </Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-5 flex flex-col gap-2.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">
+                        Associated Creators
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        {brand.influencer_count}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">
+                        Active Campaigns
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        {brand.active_campaigns}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
               ))
             )}
           </div>
@@ -325,12 +436,13 @@ export default async function ShowcasePage() {
         {/* Public Influencer Directory */}
         <InfluencerDirectory
           influencers={showcaseData.influencer_directory || []}
+          brandNames={brandNames}
         />
 
         {/* Pipeline Summary */}
-        <Card className="border-border/80 bg-card shadow-xs">
-          <CardHeader className="p-5 pb-3 border-b border-border/50">
-            <CardTitle className="text-sm font-semibold text-foreground">
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="p-5 pb-3 border-b border-border/60">
+            <CardTitle className="text-sm font-bold text-foreground">
               Manual Outreach Lifecycle Distribution
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
@@ -344,7 +456,7 @@ export default async function ShowcasePage() {
                 return (
                   <div
                     key={key}
-                    className="flex flex-col gap-1 p-3 rounded-lg border border-border/70 bg-muted/20"
+                    className="flex flex-col gap-1 p-3 rounded-lg border border-border bg-muted/20"
                   >
                     <span className="text-[11px] font-medium text-muted-foreground truncate">
                       {def.label}
@@ -358,59 +470,19 @@ export default async function ShowcasePage() {
             </div>
           </CardContent>
         </Card>
-
-        {/* Milestone Roadmap */}
-        <Card className="border-border/80 bg-card shadow-xs">
-          <CardHeader className="p-5 pb-3 border-b border-border/50">
-            <CardTitle className="text-sm font-semibold text-foreground">
-              Platform Engineering Milestones
-            </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground">
-              Development phases verified against the approved implementation roadmap
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-5 flex flex-col gap-3">
-            {showcaseData.completed_milestones.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                No milestone records published yet.
-              </div>
-            ) : (
-              showcaseData.completed_milestones.map((m, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10 text-xs"
-              >
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2
-                    className={`size-4 ${
-                      m.status === "Completed" ? "text-emerald-500" : "text-amber-500"
-                    }`}
-                  />
-                  <span className="font-medium text-foreground">{m.milestone}</span>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={
-                    m.status === "Completed"
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                  }
-                >
-                  {m.status}
-                </Badge>
-              </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
       </main>
 
       {/* Public Footer */}
-      <footer className="border-t border-border/70 py-6 px-4 md:px-8 bg-muted/10 text-center text-xs text-muted-foreground mt-auto">
+      <footer className="border-t border-border py-6 px-4 md:px-8 bg-muted/20 text-center text-xs text-muted-foreground mt-auto">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>CogniFlow MVP • Confidential Progress Showcase for Agency Stakeholders</span>
+          <span>
+            CogniFlow • Team Outreach Progress Tracker
+          </span>
           <div className="flex items-center gap-4">
-            <Link href="/login" className="hover:text-foreground transition-colors flex items-center gap-1">
+            <Link
+              href="/login"
+              className="hover:text-foreground transition-colors flex items-center gap-1 font-medium"
+            >
               <span>Administrator Portal</span>
               <ExternalLink className="size-3" />
             </Link>
