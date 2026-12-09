@@ -86,25 +86,40 @@ export function InfluencerDirectory({
     return counts;
   }, [influencers]);
 
+  const normalizedInfluencers = useMemo(
+    () =>
+      influencers.map((item) => ({
+        name: item.name.toLowerCase(),
+        handle: item.handle.toLowerCase().replace(/^@/, ""),
+        brand: item.brand_name.toLowerCase(),
+      })),
+    [influencers]
+  );
+  const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^@/, "");
+  const normalizedSelectedBrand = selectedBrand.toLowerCase();
+
   // Filtered influencers
   const filteredInfluencers = useMemo(() => {
-    return influencers.filter((item) => {
+    return influencers.filter((_, index) => {
+      const normalized = normalizedInfluencers[index];
       const matchesBrand =
         selectedBrand === "all" ||
-        item.brand_name.toLowerCase() === selectedBrand.toLowerCase();
-
-      const query = searchQuery.trim().toLowerCase().replace(/^@/, "");
-      const cleanHandle = item.handle.toLowerCase().replace(/^@/, "");
-      const cleanName = item.name.toLowerCase();
+        normalized.brand === normalizedSelectedBrand;
 
       const matchesSearch =
-        !query ||
-        cleanName.includes(query) ||
-        cleanHandle.includes(query);
+        !normalizedQuery ||
+        normalized.name.includes(normalizedQuery) ||
+        normalized.handle.includes(normalizedQuery);
 
       return matchesBrand && matchesSearch;
     });
-  }, [influencers, selectedBrand, searchQuery]);
+  }, [
+    influencers,
+    normalizedInfluencers,
+    normalizedQuery,
+    normalizedSelectedBrand,
+    selectedBrand,
+  ]);
 
   // Reset to page 1 whenever search query or brand filter changes
   const handleBrandChange = (brand: string) => {
@@ -182,7 +197,7 @@ export function InfluencerDirectory({
           </div>
 
           {/* Brand Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5 pb-1 md:flex-nowrap md:overflow-x-auto md:pb-0 scrollbar-none">
             <Button
               type="button"
               variant="outline"
