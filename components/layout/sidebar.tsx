@@ -101,8 +101,8 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
       )}
     >
       {/* 1. Header: Logo & Branding */}
-      <div className="flex h-16 items-center gap-2.5 px-5 border-b border-border/70">
-        <BrandLogo size="md" subtitle="AI Influencer Outreach" />
+      <div className="flex h-20 items-center px-5 border-b border-border/70">
+        <BrandLogo size="md" />
       </div>
 
       {/* 2. Workspace Selector */}

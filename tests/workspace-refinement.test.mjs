@@ -12,6 +12,8 @@ import {
 } from "../lib/ai/prompt-builder.ts";
 import {
   aggregateShowcaseDailyProgress,
+  filterShowcaseDailyProgressByBrand,
+  normalizeShowcaseBrandDailyProgress,
   normalizeShowcaseDateWiseProgress,
 } from "../lib/showcase-progress.ts";
 
@@ -189,12 +191,63 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
       ["2026-12-01", "2026-12-05"]
     );
   });
+
+  it("filters date-wise progress accurately by individual brand without mock data", () => {
+    const overall = normalizeShowcaseDateWiseProgress([
+      { date: "2026-12-01", influencers_added: 5, outreach_completed: 3 },
+      { date: "2026-12-02", influencers_added: 2, outreach_completed: 4 },
+    ]);
+    const brandRows = normalizeShowcaseBrandDailyProgress([
+      {
+        brand_name: "LA GLAMOR",
+        date: "2026-12-01",
+        influencers_added: 3,
+        outreach_completed: 2,
+      },
+      {
+        brand_name: "Nukh",
+        date: "2026-12-01",
+        influencers_added: 2,
+        outreach_completed: 1,
+      },
+      {
+        brand_name: "Rinks",
+        date: "2026-12-02",
+        influencers_added: 2,
+        outreach_completed: 4,
+      },
+    ]);
+
+    const allFiltered = filterShowcaseDailyProgressByBrand(
+      overall,
+      brandRows,
+      "all"
+    );
+    assert.strictEqual(allFiltered.totalAdded, 7);
+    assert.strictEqual(allFiltered.totalOutreachCompleted, 7);
+
+    const laGlamor = filterShowcaseDailyProgressByBrand(
+      overall,
+      brandRows,
+      "LA GLAMOR"
+    );
+    assert.strictEqual(laGlamor.totalAdded, 3);
+    assert.strictEqual(laGlamor.totalOutreachCompleted, 2);
+
+    const rinks = filterShowcaseDailyProgressByBrand(overall, brandRows, "Rinks");
+    assert.strictEqual(rinks.totalAdded, 2);
+    assert.strictEqual(rinks.totalOutreachCompleted, 4);
+  });
 });
 
 describe("UI refinement & privacy regression checks", () => {
-  it("uses the uploaded logo asset and removes v0.1 version labels", () => {
-    assert.ok(fs.existsSync(path.join(ROOT, "public/cogniflow-logo.jpg")));
-    assert.ok(fs.existsSync(path.join(ROOT, "app/icon.jpg")));
+  it("uses the transparent logo PNG without side CogniFlow text and removes v0.1 version labels", () => {
+    assert.ok(fs.existsSync(path.join(ROOT, "public/cogniflow-logo.png")));
+    assert.ok(fs.existsSync(path.join(ROOT, "app/icon.png")));
+
+    const brandLogo = readProjectFile("components/layout/brand-logo.tsx");
+    assert.ok(brandLogo.includes("/cogniflow-logo.png"));
+    assert.ok(!brandLogo.includes(">CogniFlow<"));
 
     const sidebar = readProjectFile("components/layout/sidebar.tsx");
     const login = readProjectFile("app/login/page.tsx");
@@ -242,11 +295,34 @@ describe("UI refinement & privacy regression checks", () => {
     assert.ok(aiStudio.includes("Custom Reference Message"));
   });
 
-  it("removes Milestones & Public Progress Showcase badge and shows date-wise outreach progress on Showcase", () => {
+  it("removes Milestones & Public Progress Showcase badge and applies dark borders, Approached Creators, and highlighted headings on Showcase", () => {
     const showcase = readProjectFile("app/showcase/page.tsx");
+    const directory = readProjectFile("app/showcase/influencer-directory.tsx");
+    const dateWise = readProjectFile("app/showcase/date-wise-progress-card.tsx");
+
     assert.ok(!showcase.includes("Platform Engineering Milestones"));
     assert.ok(!showcase.includes("Public Progress Showcase"));
     assert.ok(!/\bslug:\s*\{/i.test(showcase));
-    assert.ok(showcase.includes("Date-Wise Instagram Outreach Progress"));
+    assert.ok(!showcase.includes("Associated Creators"));
+    assert.ok(showcase.includes("Approached Creators"));
+    assert.ok(showcase.includes("border-black"));
+    assert.ok(showcase.includes("Manual Outreach"));
+    assert.ok(showcase.includes("Live Distribution"));
+    assert.ok(showcase.includes("DateWiseProgressCard"));
+    assert.ok(directory.includes("Public Influencer Directories"));
+    assert.ok(dateWise.includes("Date-Wise Instagram Outreach Progress"));
+    assert.ok(!dateWise.includes("Chronological log of influencers uploaded"));
+    assert.ok(!directory.includes("Explore public roster creators"));
+    assert.ok(dateWise.includes("p-0 gap-0 ring-0"));
+    assert.ok(directory.includes("p-0 gap-0 ring-0"));
+
+    const migrationSql = readProjectFile(
+      "supabase/migrations/20261209000000_rundown_brands_and_showcase_daily_progress.sql"
+    );
+    const seedSql = readProjectFile("supabase/seed_admin_provisioning.sql");
+    assert.ok(migrationSql.includes("Skincare & Beauty"));
+    assert.ok(migrationSql.includes("Footwear"));
+    assert.ok(seedSql.includes("Skincare & Beauty"));
+    assert.ok(seedSql.includes("Footwear"));
   });
 });

@@ -26,6 +26,15 @@ BEGIN
     LIMIT 1;
 
     IF target_org_id IS NOT NULL THEN
+        -- Correct brand industries for existing workspaces
+        UPDATE public.brands
+        SET industry = 'Skincare & Beauty'
+        WHERE organization_id = target_org_id AND slug = 'la-glamor';
+
+        UPDATE public.brands
+        SET industry = 'Footwear'
+        WHERE organization_id = target_org_id AND slug IN ('nukh', 'rinks');
+
         INSERT INTO public.brands (organization_id, name, slug, industry)
         VALUES
             (target_org_id, 'Rundown Creative', 'rundown-creative', 'Creative Agency'),
@@ -76,7 +85,8 @@ BEGIN
             ),
             'completed_milestones', '[]'::jsonb,
             'influencer_directory', '[]'::jsonb,
-            'date_wise_progress', '[]'::jsonb
+            'date_wise_progress', '[]'::jsonb,
+            'date_wise_brand_progress', '[]'::jsonb
         );
     END IF;
 
@@ -223,6 +233,81 @@ BEGIN
                 ) combined
                 GROUP BY activity_date
             ) daily
+        ),
+        'date_wise_brand_progress', (
+            SELECT COALESCE(jsonb_agg(
+                jsonb_build_object(
+                    'brand_name', b_daily.brand_name,
+                    'date', to_char(b_daily.activity_date, 'YYYY-MM-DD'),
+                    'influencers_added', b_daily.influencers_added,
+                    'outreach_completed', b_daily.outreach_completed
+                ) ORDER BY b_daily.activity_date ASC, b_daily.brand_name ASC
+            ), '[]'::jsonb)
+            FROM (
+                SELECT
+                    b.name AS brand_name,
+                    combined.activity_date,
+                    SUM(combined.added_cnt)::INTEGER AS influencers_added,
+                    SUM(combined.outreach_cnt)::INTEGER AS outreach_completed
+                FROM (
+                    SELECT
+                        bi.brand_id,
+                        (bi.created_at AT TIME ZONE 'UTC')::DATE AS activity_date,
+                        COUNT(*)::INTEGER AS added_cnt,
+                        0::INTEGER AS outreach_cnt
+                    FROM public.brand_influencers bi
+                    WHERE bi.organization_id = target_org_id
+                      AND bi.status = 'active'
+                    GROUP BY bi.brand_id, (bi.created_at AT TIME ZONE 'UTC')::DATE
+
+                    UNION ALL
+
+                    SELECT
+                        r.brand_id,
+                        (m.sent_at AT TIME ZONE 'UTC')::DATE AS activity_date,
+                        0::INTEGER AS added_cnt,
+                        COUNT(*)::INTEGER AS outreach_cnt
+                    FROM public.outreach_messages m
+                    INNER JOIN public.outreach_records r
+                        ON r.id = m.outreach_record_id
+                       AND r.organization_id = target_org_id
+                    WHERE m.organization_id = target_org_id
+                      AND m.status = 'sent'
+                      AND m.sent_at IS NOT NULL
+                    GROUP BY r.brand_id, (m.sent_at AT TIME ZONE 'UTC')::DATE
+
+                    UNION ALL
+
+                    SELECT
+                        r.brand_id,
+                        (r.status_updated_at AT TIME ZONE 'UTC')::DATE AS activity_date,
+                        0::INTEGER AS added_cnt,
+                        COUNT(*)::INTEGER AS outreach_cnt
+                    FROM public.outreach_records r
+                    WHERE r.organization_id = target_org_id
+                      AND r.status IN (
+                          'sent',
+                          'seen',
+                          'replied',
+                          'interested',
+                          'not_interested',
+                          'follow_up_needed',
+                          'collaborating'
+                      )
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM public.outreach_messages m2
+                          WHERE m2.outreach_record_id = r.id
+                            AND m2.organization_id = target_org_id
+                            AND m2.status = 'sent'
+                      )
+                    GROUP BY r.brand_id, (r.status_updated_at AT TIME ZONE 'UTC')::DATE
+                ) combined
+                INNER JOIN public.brands b
+                    ON b.id = combined.brand_id
+                   AND b.organization_id = target_org_id
+                GROUP BY b.name, combined.activity_date
+            ) b_daily
         )
     ) INTO result;
 

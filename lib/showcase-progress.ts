@@ -4,6 +4,10 @@ export interface ShowcaseDailyProgressRow {
   outreach_completed: number;
 }
 
+export interface ShowcaseBrandDailyProgressRow extends ShowcaseDailyProgressRow {
+  brand_name: string;
+}
+
 export interface ShowcaseDailySummary {
   rows: ShowcaseDailyProgressRow[];
   totalAdded: number;
@@ -177,4 +181,64 @@ export function formatShowcaseDateLabel(dateStr: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+/**
+ * Normalizes brand-wise daily progress rows returned by get_public_showcase_data().
+ */
+export function normalizeShowcaseBrandDailyProgress(
+  rawRows: unknown
+): ShowcaseBrandDailyProgressRow[] {
+  if (!Array.isArray(rawRows)) return [];
+
+  const result: ShowcaseBrandDailyProgressRow[] = [];
+  for (const item of rawRows) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const brandName =
+      typeof rec.brand_name === "string" ? rec.brand_name.trim() : "";
+    const dateKey = extractUtcDateKey(
+      typeof rec.date === "string" ? rec.date : null
+    );
+    if (!brandName || !dateKey) continue;
+
+    result.push({
+      brand_name: brandName,
+      date: dateKey,
+      influencers_added: Math.max(
+        0,
+        Math.trunc(Number(rec.influencers_added) || 0)
+      ),
+      outreach_completed: Math.max(
+        0,
+        Math.trunc(Number(rec.outreach_completed) || 0)
+      ),
+    });
+  }
+
+  return result.sort((a, b) => {
+    const dateCmp = a.date.localeCompare(b.date);
+    return dateCmp !== 0 ? dateCmp : a.brand_name.localeCompare(b.brand_name);
+  });
+}
+
+/**
+ * Filters Showcase date-wise progress for "all" brands or a specific brand name
+ * without double-counting or using hardcoded mock data.
+ */
+export function filterShowcaseDailyProgressByBrand(
+  overallSummary: ShowcaseDailySummary,
+  brandRows: ShowcaseBrandDailyProgressRow[],
+  selectedBrand: string
+): ShowcaseDailySummary {
+  if (!selectedBrand || selectedBrand === "all") {
+    return overallSummary;
+  }
+
+  const targetLower = selectedBrand.trim().toLowerCase();
+  const matching = brandRows.filter(
+    (r) => r.brand_name.trim().toLowerCase() === targetLower
+  );
+
+  return normalizeShowcaseDateWiseProgress(matching);
 }

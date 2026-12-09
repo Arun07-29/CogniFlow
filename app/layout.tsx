@@ -11,8 +11,8 @@ export const metadata: Metadata = {
   description:
     "Multi-tenant SaaS platform for AI-powered influencer relationship management and outreach.",
   icons: {
-    icon: "/cogniflow-logo.jpg",
-    apple: "/cogniflow-logo.jpg",
+    icon: "/cogniflow-logo.png",
+    apple: "/cogniflow-logo.png",
   },
 };
 

@@ -60,9 +60,9 @@ BEGIN
 
     -- 5. Pre-seed the three brand workspaces
     INSERT INTO public.brands (organization_id, name, slug, industry) VALUES
-    (org_id, 'LA GLAMOR', 'la-glamor', 'Fashion & Beauty'),
-    (org_id, 'Nukh', 'nukh', 'Food & Lifestyle'),
-    (org_id, 'Rinks', 'rinks', 'Sports & Fitness')
+    (org_id, 'LA GLAMOR', 'la-glamor', 'Skincare & Beauty'),
+    (org_id, 'Nukh', 'nukh', 'Footwear'),
+    (org_id, 'Rinks', 'rinks', 'Footwear')
     ON CONFLICT (organization_id, slug) DO NOTHING;
 
     RAISE NOTICE 'Provisioning successfully completed. Organization ID: %, Administrator User ID: %', org_id, admin_user_id;
