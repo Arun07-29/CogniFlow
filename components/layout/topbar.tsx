@@ -18,7 +18,7 @@ interface TopbarProps {
 
 export function Topbar({ onMenuToggle }: TopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-3 border-b border-border bg-background/95 px-4 md:px-6 backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex h-20 w-full items-center justify-between gap-3 border-b border-border bg-background/95 px-4 md:px-8 backdrop-blur-md">
       {/* Left: Mobile Menu toggle */}
       <div className="flex items-center gap-3 min-w-0">
         <Button

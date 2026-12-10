@@ -101,12 +101,12 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
       )}
     >
       {/* 1. Header: Logo & Branding */}
-      <div className="flex h-20 items-center px-5 border-b border-border/70">
+      <div className="flex h-20 items-center px-5 border-b border-border">
         <BrandLogo size="md" />
       </div>
 
       {/* 2. Workspace Selector */}
-      <div className="px-4 py-3.5 border-b border-border/50">
+      <div className="px-4 py-3.5 border-b border-border/60">
         <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Current Workspace
         </label>

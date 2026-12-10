@@ -12,10 +12,10 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const heightClass =
     size === "lg"
-      ? "h-20 w-auto"
+      ? "h-24 w-auto"
       : size === "sm"
-      ? "h-10 w-auto"
-      : "h-12 w-auto";
+      ? "h-11 w-auto"
+      : "h-16 w-auto";
 
   return (
     <div className={cn("inline-flex items-center shrink-0 bg-transparent", className)}>

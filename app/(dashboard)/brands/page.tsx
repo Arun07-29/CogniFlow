@@ -2,11 +2,10 @@ import * as React from "react";
 import { Building2, AlertCircle } from "lucide-react";
 import {
   Card,
-  CardHeader,
-  CardTitle,
   CardContent,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BrandAvatar } from "@/components/layout/brand-avatar";
 import { getBrandsWithCampaignCounts } from "@/lib/workspace";
 import { EnterWorkspaceButton } from "./enter-workspace-button";
 import { CreateBrandModal } from "./create-brand-modal";
@@ -53,40 +52,40 @@ export default async function BrandsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 justify-items-center py-4">
           {brands.map((brand) => (
-            <Card
+            <div
               key={brand.id}
-              className="border-border bg-card shadow-xs transition-colors hover:border-foreground/30"
+              className="group flex flex-col items-center text-center"
             >
-              <CardHeader className="p-5 pb-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm shadow-2xs">
-                    {brand.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="text-[11px] font-medium border border-border/70"
-                  >
-                    {brand.industry || "Brand Workspace"}
-                  </Badge>
-                </div>
-                <CardTitle className="text-base font-bold mt-3 text-foreground">
-                  {brand.name}
-                </CardTitle>
-              </CardHeader>
+              <BrandAvatar
+                name={brand.name}
+                slug={brand.slug}
+                size="xl"
+                className="border-2 border-neutral-300/90 ring-4 ring-neutral-200/70 shadow-xs transition-all duration-200 group-hover:scale-[1.03] group-hover:border-neutral-400 group-hover:ring-neutral-300/90 group-hover:shadow-md"
+              />
 
-              <CardContent className="p-5 pt-2 flex flex-col gap-4">
-                <div className="flex items-center justify-between text-xs border-t border-border/60 pt-3">
-                  <span className="text-muted-foreground">Associated Campaigns</span>
-                  <span className="font-semibold text-foreground">
-                    {brand.campaignCount}
-                  </span>
-                </div>
+              <h2 className="mt-4 max-w-[15rem] truncate text-base font-bold tracking-tight text-foreground">
+                {brand.name}
+              </h2>
 
+              <div className="mt-1.5 flex items-center justify-center gap-2">
+                <Badge
+                  variant="secondary"
+                  className="text-[11px] font-medium border border-border/70 px-2.5 py-0.5"
+                >
+                  {brand.industry || "Brand Workspace"}
+                </Badge>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {brand.campaignCount}{" "}
+                  {brand.campaignCount === 1 ? "campaign" : "campaigns"}
+                </span>
+              </div>
+
+              <div className="mt-3 w-44">
                 <EnterWorkspaceButton brandId={brand.id} />
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           ))}
         </div>
       )}

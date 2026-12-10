@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check, ChevronsUpDown, Building2, AlertCircle } from "lucide-react";
+import { BrandAvatar } from "@/components/layout/brand-avatar";
 import { useWorkspace } from "@/components/layout/workspace-provider";
 import { cn } from "@/lib/utils";
 
@@ -65,9 +66,11 @@ export function BrandSelector({ className }: BrandSelectorProps) {
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold text-xs shadow-xs">
-            {activeBrand.name.slice(0, 2).toUpperCase()}
-          </div>
+          <BrandAvatar
+            name={activeBrand.name}
+            slug={activeBrand.slug}
+            size="sm"
+          />
           <div className="flex flex-col min-w-0">
             <span className="truncate text-xs font-semibold text-foreground tracking-tight">
               {activeBrand.name}
@@ -109,16 +112,11 @@ export function BrandSelector({ className }: BrandSelectorProps) {
                   )}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={cn(
-                        "flex size-6 shrink-0 items-center justify-center rounded text-[11px] font-semibold",
-                        isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {brand.name.slice(0, 2).toUpperCase()}
-                    </div>
+                    <BrandAvatar
+                      name={brand.name}
+                      slug={brand.slug}
+                      size="xs"
+                    />
                     <div className="flex flex-col min-w-0">
                       <span className="truncate text-xs font-medium">{brand.name}</span>
                       <span className="truncate text-[10px] text-muted-foreground">
