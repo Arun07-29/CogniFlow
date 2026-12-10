@@ -197,13 +197,13 @@ export function InfluencerDirectory({
           </div>
 
           {/* Brand Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 pb-1 md:flex-nowrap md:overflow-x-auto md:pb-0 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5 w-full min-w-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => handleBrandChange("all")}
-              className={`h-8 text-xs font-semibold px-2.5 shrink-0 gap-1.5 border-black ${
+              className={`h-auto min-h-8 py-1 text-xs font-semibold px-2.5 max-w-full whitespace-normal gap-1.5 border-black ${
                 selectedBrand === "all"
                   ? "bg-black text-primary hover:bg-black/90 hover:text-primary"
                   : "bg-white text-black hover:bg-black/10"
@@ -233,7 +233,7 @@ export function InfluencerDirectory({
                   variant="outline"
                   size="sm"
                   onClick={() => handleBrandChange(brand)}
-                  className={`h-8 text-xs font-semibold px-2.5 shrink-0 gap-1.5 border-black ${
+                  className={`h-auto min-h-8 py-1 text-xs font-semibold px-2.5 max-w-full whitespace-normal text-left gap-1.5 border-black ${
                     isSelected
                       ? "bg-black text-primary hover:bg-black/90 hover:text-primary"
                       : "bg-white text-black hover:bg-black/10"
