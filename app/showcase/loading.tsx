@@ -1,5 +1,5 @@
-import { LottieLoaderOverlay } from "@/components/ui/lottie-loader-overlay";
+import { SuspenseLoadingBridge } from "@/components/ui/global-loading-provider";
 
 export default function ShowcaseLoading() {
-  return <LottieLoaderOverlay />;
+  return <SuspenseLoadingBridge />;
 }

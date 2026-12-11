@@ -51,17 +51,21 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent className="p-5 flex flex-col gap-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-foreground">Signed-In Administrator</label>
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs font-mono text-foreground">
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  Signed-In Administrator
+                </span>
+                <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-xs font-mono text-foreground">
                   <UserCheck className="size-3.5 text-primary shrink-0" />
                   <span className="truncate">{session.user?.email || "Authenticated Admin"}</span>
                 </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-foreground">Database Role & Scope</label>
-                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs font-mono text-muted-foreground">
-                  admin (organization_members)
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  Workspace Role
+                </span>
+                <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-xs font-medium text-foreground">
+                  Administrator
                 </div>
               </div>
             </div>
@@ -100,26 +104,22 @@ export default async function SettingsPage() {
                 <span>{workspace.error}</span>
               </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-foreground">Organization Name</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={workspace.organization?.name ?? ""}
-                  placeholder="Unavailable"
-                  className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground"
-                />
+            <div className="divide-y divide-border/50 rounded-lg border border-border/70 bg-muted/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3.5 py-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Workspace Name
+                </span>
+                <span className="text-xs font-semibold text-foreground">
+                  {workspace.organization?.name ?? "Unavailable"}
+                </span>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-foreground">Tenant Slug</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={workspace.organization?.slug ?? ""}
-                  placeholder="Unavailable"
-                  className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs font-mono text-muted-foreground"
-                />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3.5 py-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Workspace Identifier
+                </span>
+                <span className="text-xs font-mono text-foreground">
+                  {workspace.organization?.slug ?? "Unavailable"}
+                </span>
               </div>
             </div>
           </CardContent>

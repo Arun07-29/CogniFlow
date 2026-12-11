@@ -10,7 +10,6 @@ import {
   AlertCircle,
   X,
   Loader2,
-  Building2,
   Layers,
   MessageSquareText,
   CalendarClock,
@@ -24,6 +23,7 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/layout/workspace-provider";
+import { WorkspaceScopeBar } from "@/components/layout/workspace-scope-bar";
 import {
   deleteOutreachRecordsAction,
   updateOutreachRecordAction,
@@ -492,58 +492,24 @@ export function OutreachPipelineClient({
           <CardHeader className="p-4 border-b border-border/60 flex flex-col gap-3">
             {/* Brand Workspace vs All Brands Scope Switcher */}
             {brands.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
-                <div
-                  className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5"
-                  role="tablist"
-                  aria-label="Outreach brand scope"
-                >
-                  {activeBrand && (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={scopeMode === "brand"}
-                      disabled={isSwitchingScope}
-                      onClick={() => navigateWithParams("brand", includeArchived)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        scopeMode === "brand"
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Building2 className="size-3.5" />
-                      <span>{activeBrand.name}</span>
-                      <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-                        {activeBrandCount}
-                      </span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={scopeMode === "all"}
-                    disabled={isSwitchingScope}
-                    onClick={() => navigateWithParams("all", includeArchived)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      scopeMode === "all"
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Layers className="size-3.5" />
-                    <span>All Brands</span>
-                    <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-                      {totalOutreachCount}
+              <div className="pb-2 border-b border-border/50">
+                <WorkspaceScopeBar
+                  scopeMode={scopeMode}
+                  activeBrand={activeBrand}
+                  activeBrandCount={activeBrandCount}
+                  allBrandsCount={totalOutreachCount}
+                  isDisabled={isSwitchingScope}
+                  ariaLabel="Outreach brand scope"
+                  onSelectBrandScope={() => navigateWithParams("brand", includeArchived)}
+                  onSelectAllScope={() => navigateWithParams("all", includeArchived)}
+                  rightSlot={
+                    <span className="text-[11px] text-muted-foreground">
+                      Click any stage card above to filter, or click{" "}
+                      <strong className="text-foreground">Manage Thread</strong> to
+                      compose, approve, and record sent messages.
                     </span>
-                  </button>
-                </div>
-
-                <span className="text-[11px] text-muted-foreground">
-                  Click any stage card above to filter, or click{" "}
-                  <strong className="text-foreground">Manage Thread</strong> to
-                  compose, approve, and record sent messages.
-                </span>
+                  }
+                />
               </div>
             )}
 
@@ -774,7 +740,7 @@ export function OutreachPipelineClient({
               </div>
             ) : (
               <table className="w-full text-left border-collapse text-xs">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-xs">
                   <tr className="border-b border-border/60 bg-muted/30 text-muted-foreground font-medium">
                     <th className="py-3 pl-4 pr-2 w-8">
                       <input
@@ -788,8 +754,8 @@ export function OutreachPipelineClient({
                     <th className="py-3 px-4">Creator</th>
                     <th className="py-3 px-4">Brand &amp; Campaign</th>
                     <th className="py-3 px-4">Outreach Status</th>
-                    <th className="py-3 px-4">Messages</th>
-                    <th className="py-3 px-4">Follow-up &amp; Updated</th>
+                    <th className="py-3 px-4 tabular-nums">Messages</th>
+                    <th className="py-3 px-4 tabular-nums">Follow-up &amp; Updated</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -804,7 +770,7 @@ export function OutreachPipelineClient({
                     return (
                       <tr
                         key={rec.id}
-                        className={`hover:bg-muted/20 transition-colors ${
+                        className={`hover:bg-muted/40 transition-colors ${
                           isChecked ? "bg-accent/35" : ""
                         }`}
                       >

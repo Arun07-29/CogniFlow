@@ -21,6 +21,7 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/layout/workspace-provider";
+import { WorkspaceScopeBar } from "@/components/layout/workspace-scope-bar";
 import {
   filterInfluencerRoster,
   type FollowerTier,
@@ -334,58 +335,23 @@ export function InfluencersRosterClient({
           <CardHeader className="p-4 border-b border-border/60 flex flex-col gap-3">
             {/* Workspace vs All Influencers Scope Switcher */}
             {brands.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
-                <div
-                  className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5"
-                  role="tablist"
-                  aria-label="Influencer roster scope"
-                >
-                  {activeBrand && (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={scopeMode === "brand"}
-                      disabled={isSwitchingScope}
-                      onClick={handleSelectActiveBrandScope}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        scopeMode === "brand"
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Building2 className="size-3.5" />
-                      <span>{activeBrand.name}</span>
-                      <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-                        {activeBrandCount}
-                      </span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={scopeMode === "all"}
-                    disabled={isSwitchingScope}
-                    onClick={handleSelectAllInfluencersScope}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      scopeMode === "all"
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Layers className="size-3.5" />
-                    <span>All Influencers</span>
-                    <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-                      {totalCatalogCount}
-                    </span>
-                  </button>
-                </div>
-
-                <span className="text-[11px] text-muted-foreground">
-                  {scopeMode === "brand" && activeBrand
-                    ? "Filtered by active workspace — switch brand in sidebar or toggle All Influencers."
-                    : "Viewing complete organization catalog across all brands."}
-                </span>
+              <div className="pb-2 border-b border-border/50">
+                <WorkspaceScopeBar
+                  scopeMode={scopeMode}
+                  activeBrand={activeBrand}
+                  activeBrandCount={activeBrandCount}
+                  allBrandsCount={totalCatalogCount}
+                  allBrandsLabel="All Influencers"
+                  isDisabled={isSwitchingScope}
+                  ariaLabel="Influencer roster scope"
+                  helperText={
+                    scopeMode === "brand" && activeBrand
+                      ? "Filtered by active workspace — switch brand in sidebar or toggle All Influencers."
+                      : "Viewing complete organization catalog across all brands."
+                  }
+                  onSelectBrandScope={handleSelectActiveBrandScope}
+                  onSelectAllScope={handleSelectAllInfluencersScope}
+                />
               </div>
             )}
 
@@ -632,12 +598,12 @@ export function InfluencersRosterClient({
               </div>
             ) : (
               <table className="w-full text-left border-collapse text-xs">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-xs">
                   <tr className="border-b border-border/60 bg-muted/30 text-muted-foreground font-medium">
                     <th className="py-3 px-4">Creator</th>
                     <th className="py-3 px-4">Niche & Location</th>
-                    <th className="py-3 px-4">Followers</th>
-                    <th className="py-3 px-4">Engagement</th>
+                    <th className="py-3 px-4 tabular-nums">Followers</th>
+                    <th className="py-3 px-4 tabular-nums">Engagement</th>
                     <th className="py-3 px-4">Associated Brands</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -651,7 +617,7 @@ export function InfluencersRosterClient({
                     return (
                       <tr
                         key={inf.id}
-                        className="hover:bg-muted/20 transition-colors"
+                        className="hover:bg-muted/40 transition-colors"
                       >
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2.5">

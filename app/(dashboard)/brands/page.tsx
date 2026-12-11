@@ -6,12 +6,15 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BrandAvatar } from "@/components/layout/brand-avatar";
-import { getBrandsWithCampaignCounts } from "@/lib/workspace";
+import { getBrandsWithCampaignCounts, getWorkspaceContext } from "@/lib/workspace";
 import { EnterWorkspaceButton } from "./enter-workspace-button";
 import { CreateBrandModal } from "./create-brand-modal";
 
 export default async function BrandsPage() {
-  const { brands, error } = await getBrandsWithCampaignCounts();
+  const [{ brands, error }, { activeBrandId }] = await Promise.all([
+    getBrandsWithCampaignCounts(),
+    getWorkspaceContext(),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,41 +55,48 @@ export default async function BrandsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 justify-items-center py-4">
-          {brands.map((brand) => (
-            <div
-              key={brand.id}
-              className="group flex flex-col items-center text-center"
-            >
-              <BrandAvatar
-                name={brand.name}
-                slug={brand.slug}
-                size="xl"
-                className="border-2 border-neutral-300/90 ring-4 ring-neutral-200/70 shadow-xs transition-all duration-200 group-hover:scale-[1.03] group-hover:border-neutral-400 group-hover:ring-neutral-300/90 group-hover:shadow-md"
-              />
+        <div className="flex flex-wrap items-start justify-center gap-10 py-4">
+          {brands.map((brand) => {
+            const isActiveBrand = brand.id === activeBrandId;
+            return (
+              <div
+                key={brand.id}
+                className="group flex w-64 sm:w-72 flex-col items-center text-center"
+              >
+                <BrandAvatar
+                  name={brand.name}
+                  slug={brand.slug}
+                  size="xl"
+                  className={
+                    isActiveBrand
+                      ? "border-2 border-foreground/50 ring-4 ring-primary/70 shadow-sm transition-all duration-200 group-hover:scale-[1.03]"
+                      : "border-2 border-neutral-300/90 ring-4 ring-neutral-200/70 shadow-xs transition-all duration-200 group-hover:scale-[1.03] group-hover:border-neutral-400 group-hover:ring-neutral-300/90 group-hover:shadow-md"
+                  }
+                />
 
-              <h2 className="mt-4 max-w-[15rem] truncate text-base font-bold tracking-tight text-foreground">
-                {brand.name}
-              </h2>
+                <h2 className="mt-4 max-w-[15rem] truncate text-base font-bold tracking-tight text-foreground">
+                  {brand.name}
+                </h2>
 
-              <div className="mt-1.5 flex items-center justify-center gap-2">
-                <Badge
-                  variant="secondary"
-                  className="text-[11px] font-medium border border-border/70 px-2.5 py-0.5"
-                >
-                  {brand.industry || "Brand Workspace"}
-                </Badge>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {brand.campaignCount}{" "}
-                  {brand.campaignCount === 1 ? "campaign" : "campaigns"}
-                </span>
+                <div className="mt-1.5 flex items-center justify-center gap-2">
+                  <Badge
+                    variant="secondary"
+                    className="text-[11px] font-medium border border-border/70 px-2.5 py-0.5"
+                  >
+                    {brand.industry || "Brand Workspace"}
+                  </Badge>
+                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                    {brand.campaignCount}{" "}
+                    {brand.campaignCount === 1 ? "campaign" : "campaigns"}
+                  </span>
+                </div>
+
+                <div className="mt-3 w-44">
+                  <EnterWorkspaceButton brandId={brand.id} />
+                </div>
               </div>
-
-              <div className="mt-3 w-44">
-                <EnterWorkspaceButton brandId={brand.id} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

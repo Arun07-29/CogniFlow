@@ -3,8 +3,15 @@
 import * as React from "react";
 import lottie from "lottie-web";
 import loadingAnimation from "@/public/animations/loading.json";
+import adminLoadingAnimation from "@/public/animations/admin-loading.json";
 
-export function LottieLoaderOverlay() {
+export type LoaderVariant = "default" | "admin";
+
+export function LottieLoaderOverlay({
+  variant = "default",
+}: {
+  variant?: LoaderVariant;
+}) {
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -16,7 +23,8 @@ export function LottieLoaderOverlay() {
       renderer: "svg",
       loop: true,
       autoplay: true,
-      animationData: loadingAnimation,
+      animationData:
+        variant === "admin" ? adminLoadingAnimation : loadingAnimation,
       rendererSettings: {
         preserveAspectRatio: "xMidYMid meet",
       },
@@ -25,7 +33,7 @@ export function LottieLoaderOverlay() {
     return () => {
       anim.destroy();
     };
-  }, []);
+  }, [variant]);
 
   return (
     <div

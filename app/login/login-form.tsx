@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useActionState } from "react";
 import { loginAction, type AuthActionResult } from "@/lib/actions/auth";
+import { useLoadingOperation } from "@/components/ui/global-loading-provider";
 import { Button } from "@/components/ui/button";
 import { Lock, Mail, Loader2, AlertCircle, ShieldAlert } from "lucide-react";
 
@@ -15,6 +16,8 @@ export function LoginForm({ initialError }: LoginFormProps) {
     loginAction,
     null
   );
+
+  useLoadingOperation("auth-login", isPending);
 
   const displayError = state?.error || initialError;
 

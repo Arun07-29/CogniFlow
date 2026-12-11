@@ -11,8 +11,6 @@ import {
   CheckCircle2,
   CalendarClock,
   Sparkles,
-  Building2,
-  Layers,
   Loader2,
   AlertCircle,
 } from "lucide-react";
@@ -20,6 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useWorkspace } from "@/components/layout/workspace-provider";
+import { WorkspaceScopeBar } from "@/components/layout/workspace-scope-bar";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { PipelineBreakdown } from "@/components/dashboard/pipeline-breakdown";
 import { PerformanceAnalytics } from "@/components/dashboard/performance-analytics";
@@ -221,67 +220,26 @@ export function DashboardClient({ snapshot, error }: DashboardClientProps) {
 
       {/* 2. Workspace Scope Switcher (<ActiveBrand> vs All Brands) */}
       {brands.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card px-4 py-2.5 shadow-xs">
-          <div
-            className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5"
-            role="tablist"
-            aria-label="Dashboard workspace scope"
-          >
-            {activeBrand && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={snapshot.scopeMode === "brand"}
-                disabled={isSwitching}
-                onClick={() => navigateScope("brand")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  snapshot.scopeMode === "brand"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Building2 className="size-3.5" />
-                <span>{activeBrand.name}</span>
-                <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-                  {activeBrandOutreachCount}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={snapshot.scopeMode === "all"}
-              disabled={isSwitching}
-              onClick={() => navigateScope("all")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                snapshot.scopeMode === "all"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Layers className="size-3.5" />
-              <span>All Brands</span>
-              <span className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] font-mono text-foreground">
-                {snapshot.totalActiveOutreachAcrossBrands}
-              </span>
-            </button>
-          </div>
-
-          <span className="text-[11px] text-muted-foreground">
-            Switch brand workspaces in the sidebar or toggle All Brands for
-            organization-wide metrics.
-          </span>
-        </div>
+        <WorkspaceScopeBar
+          scopeMode={snapshot.scopeMode}
+          activeBrand={activeBrand}
+          activeBrandCount={activeBrandOutreachCount}
+          allBrandsCount={snapshot.totalActiveOutreachAcrossBrands}
+          isDisabled={isSwitching}
+          ariaLabel="Dashboard workspace scope"
+          helperText="Switch brand workspaces in the sidebar or toggle All Brands for organization-wide metrics."
+          onSelectBrandScope={() => navigateScope("brand")}
+          onSelectAllScope={() => navigateScope("all")}
+        />
       )}
 
       {/* 3. Main KPI Grid */}
       <div
-        className={`flex flex-col gap-6 transition-opacity ${
+        className={`flex flex-col gap-5 transition-opacity ${
           isSwitching ? "opacity-60 pointer-events-none" : ""
         }`}
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {kpiCards.map((card) => (
             <MetricCard
               key={card.metric.label}

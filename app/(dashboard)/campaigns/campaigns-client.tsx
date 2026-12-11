@@ -12,8 +12,6 @@ import {
   Trash2,
   X,
   Loader2,
-  Building2,
-  Layers,
   Send,
 } from "lucide-react";
 import {
@@ -26,6 +24,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/layout/workspace-provider";
+import { WorkspaceScopeBar } from "@/components/layout/workspace-scope-bar";
 import {
   CANONICAL_CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_LABELS,
@@ -254,72 +253,35 @@ export function CampaignsClient({
       </div>
 
       {/* Scope Bar & Status Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-card p-1 shadow-2xs w-fit">
-          {activeBrand && (
-            <button
-              type="button"
-              disabled={isSwitching}
-              onClick={() => navigateScope("brand")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                scopeMode === "brand"
-                  ? "bg-primary text-primary-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
-            >
-              <Building2 className="size-3.5" />
-              <span>{activeBrand.name}</span>
-              <span
-                className={`rounded px-1.5 py-0.2 text-[10px] font-mono ${
-                  scopeMode === "brand"
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-muted text-muted-foreground"
-                }`}
-              >
-                {activeBrandCampaignCount}
-              </span>
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={isSwitching}
-            onClick={() => navigateScope("all")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              scopeMode === "all"
-                ? "bg-primary text-primary-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-            }`}
-          >
-            <Layers className="size-3.5" />
-            <span>All Brands</span>
-            <span
-              className={`rounded px-1.5 py-0.2 text-[10px] font-mono ${
-                scopeMode === "all"
-                  ? "bg-primary-foreground/20 text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {totalOrganizationCampaigns}
-            </span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["all", ...CANONICAL_CAMPAIGN_STATUSES] as const).map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setStatusFilter(status)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium border transition-colors ${
-                statusFilter === status
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-card text-muted-foreground border-border hover:text-foreground"
-              }`}
-            >
-              {status === "all" ? "All Statuses" : CAMPAIGN_STATUS_LABELS[status]}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-col gap-3">
+        <WorkspaceScopeBar
+          scopeMode={scopeMode}
+          activeBrand={activeBrand}
+          activeBrandCount={activeBrandCampaignCount}
+          allBrandsCount={totalOrganizationCampaigns}
+          isDisabled={isSwitching}
+          ariaLabel="Campaigns brand scope"
+          onSelectBrandScope={() => navigateScope("brand")}
+          onSelectAllScope={() => navigateScope("all")}
+          rightSlot={
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["all", ...CANONICAL_CAMPAIGN_STATUSES] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`rounded-md px-2.5 min-h-10 md:min-h-8 py-1 text-xs font-medium border transition-colors ${
+                    statusFilter === status
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card text-muted-foreground border-border hover:text-foreground"
+                  }`}
+                >
+                  {status === "all" ? "All Statuses" : CAMPAIGN_STATUS_LABELS[status]}
+                </button>
+              ))}
+            </div>
+          }
+        />
       </div>
 
       {(initialError || actionError) && (

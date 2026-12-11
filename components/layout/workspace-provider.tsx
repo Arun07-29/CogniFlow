@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { setActiveBrandAction } from "@/lib/actions/workspace";
+import { useLoadingOperation } from "@/components/ui/global-loading-provider";
 import type { Brand, Organization } from "@/types";
 
 interface WorkspaceContextValue {
@@ -41,6 +42,8 @@ export function WorkspaceProvider({
     undefined
   );
   const [isPending, startTransition] = React.useTransition();
+
+  useLoadingOperation("workspace-brand-switch", isPending);
 
   const activeBrand = React.useMemo(() => {
     if (brands.length === 0) return null;
