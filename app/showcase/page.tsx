@@ -30,11 +30,16 @@ import {
   type ShowcaseBrandDailyProgressRow,
   type ShowcaseDailyProgressRow,
 } from "@/lib/showcase-progress";
+import {
+  normalizeShowcaseOutreachItems,
+  type ShowcaseOutreachItem,
+} from "@/lib/showcase-distribution";
 import { DateWiseProgressCard } from "./date-wise-progress-card";
 import {
   InfluencerDirectory,
   type ShowcaseInfluencer,
 } from "./influencer-directory";
+import { LiveDistributionCard } from "./live-distribution-card";
 
 interface ShowcaseData {
   project_status: string;
@@ -54,6 +59,7 @@ interface ShowcaseData {
     completed_campaigns: number;
   };
   influencer_directory: ShowcaseInfluencer[];
+  outreach_items: ShowcaseOutreachItem[];
   date_wise_progress: ShowcaseDailyProgressRow[];
   date_wise_brand_progress: ShowcaseBrandDailyProgressRow[];
 }
@@ -80,20 +86,9 @@ const EMPTY_SHOWCASE_DATA: ShowcaseData = {
     completed_campaigns: 0,
   },
   influencer_directory: [],
+  outreach_items: [],
   date_wise_progress: [],
   date_wise_brand_progress: [],
-};
-
-const PIPELINE_STATUS_LABELS: Record<string, { label: string }> = {
-  not_contacted: { label: "Not Contacted" },
-  draft_ready: { label: "Draft Ready" },
-  sent: { label: "Sent (Instagram)" },
-  seen: { label: "Seen" },
-  replied: { label: "Replied" },
-  interested: { label: "Interested" },
-  not_interested: { label: "Not Interested" },
-  follow_up_needed: { label: "Follow-Up Needed" },
-  collaborating: { label: "Collaborating" },
 };
 
 export default async function ShowcasePage() {
@@ -126,6 +121,9 @@ export default async function ShowcasePage() {
         influencer_directory: Array.isArray(rpcData.influencer_directory)
           ? rpcData.influencer_directory
           : [],
+        outreach_items: Array.isArray(rpcData.outreach_items)
+          ? rpcData.outreach_items
+          : [],
         date_wise_progress: Array.isArray(rpcData.date_wise_progress)
           ? rpcData.date_wise_progress
           : [],
@@ -155,6 +153,9 @@ export default async function ShowcasePage() {
   );
   const brandDailyRows = normalizeShowcaseBrandDailyProgress(
     showcaseData.date_wise_brand_progress
+  );
+  const outreachItems = normalizeShowcaseOutreachItems(
+    showcaseData.outreach_items
   );
 
   return (
@@ -388,44 +389,11 @@ export default async function ShowcasePage() {
         />
 
         {/* Manual Outreach / Live Distribution */}
-        <Card className="border-2 border-black bg-white shadow-xs overflow-hidden p-0 gap-0 ring-0">
-          <CardHeader className="p-5 bg-primary text-black border-b-2 border-black rounded-none flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-bold text-black">
-                Manual Outreach — Live Distribution
-              </CardTitle>
-              <CardDescription className="text-xs font-medium text-black/85">
-                Current progress across all 9 canonical outreach pipeline statuses
-              </CardDescription>
-            </div>
-            <Badge
-              variant="outline"
-              className="text-[11px] font-bold border-black bg-black text-primary self-start sm:self-auto"
-            >
-              Live Distribution
-            </Badge>
-          </CardHeader>
-          <CardContent className="p-5 bg-white">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-              {Object.entries(PIPELINE_STATUS_LABELS).map(([key, def]) => {
-                const count = showcaseData.pipeline_summary[key] || 0;
-                return (
-                  <div
-                    key={key}
-                    className="flex flex-col gap-1 p-3 rounded-lg border-2 border-black bg-neutral-50"
-                  >
-                    <span className="text-[11px] font-semibold text-black truncate">
-                      {def.label}
-                    </span>
-                    <span className="text-xl font-bold tracking-tight text-black">
-                      {count}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
+        <LiveDistributionCard
+          pipelineSummary={showcaseData.pipeline_summary}
+          outreachItems={outreachItems}
+          brandNames={brandNames}
+        />
       </main>
 
       {/* Public Footer */}

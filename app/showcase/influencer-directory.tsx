@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatShowcaseShortDate } from "@/lib/showcase-distribution";
 import { normalizeUrl, sanitizeHandle } from "@/lib/showcase-url";
 
 export { normalizeUrl, sanitizeHandle };
@@ -28,6 +29,7 @@ export interface ShowcaseInfluencer {
   handle: string;
   profile_url: string;
   brand_name: string;
+  added_at?: string | null;
 }
 
 interface InfluencerDirectoryProps {
@@ -172,14 +174,15 @@ export function InfluencerDirectory({
         {/* Search Bar & Brand Filter Controls */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 pt-1">
           {/* Search Input */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-black" />
+          <div className="relative w-full md:w-72 lg:w-80 shrink-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-black" />
             <input
               type="text"
               value={searchQuery}
               onChange={handleSearchChange}
               placeholder="Search by creator name or @handle..."
-              className="w-full rounded-lg border-2 border-black bg-white py-2 pl-9 pr-9 text-xs text-black placeholder:text-black/60 focus:outline-none focus:ring-2 focus:ring-black/30 transition-colors"
+              aria-label="Search public influencer directory"
+              className="w-full rounded-lg border-2 border-black bg-white py-2 pl-9 pr-9 text-xs font-medium text-black caret-black placeholder:text-neutral-500 appearance-none focus:outline-none focus:ring-2 focus:ring-black/30 transition-colors"
             />
             {searchQuery && (
               <button
@@ -197,7 +200,7 @@ export function InfluencerDirectory({
           </div>
 
           {/* Brand Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 w-full min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full md:flex-1 min-w-0">
             <Button
               type="button"
               variant="outline"
@@ -294,6 +297,7 @@ export function InfluencerDirectory({
                 const displayHandle = inf.handle.startsWith("@")
                   ? inf.handle
                   : `@${inf.handle}`;
+                const addedDateLabel = formatShowcaseShortDate(inf.added_at);
 
                 return (
                   <div
@@ -321,13 +325,20 @@ export function InfluencerDirectory({
                         </div>
                       </div>
 
-                      {/* Brand Badge */}
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] px-2 py-0.5 shrink-0 border-black bg-primary text-black font-semibold"
-                      >
-                        {brandDetails.label}
-                      </Badge>
+                      {/* Brand Badge & Addition Date */}
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] px-2 py-0.5 shrink-0 border-black bg-primary text-black font-semibold"
+                        >
+                          {brandDetails.label}
+                        </Badge>
+                        {addedDateLabel && (
+                          <span className="text-[10px] font-medium text-black/75 whitespace-nowrap">
+                            {addedDateLabel}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* Bottom Action: Instagram Profile URL Link */}
