@@ -51,7 +51,12 @@ export function BrandAvatar({
         <img
           src={logo.src}
           alt={logo.alt}
-          className={cn("h-full w-full select-none", logo.imgClass, containPadding)}
+          className={cn(
+            "h-full w-full select-none",
+            logo.imgClass,
+            containPadding,
+            logo.imgPaddingClass
+          )}
         />
       </div>
     );

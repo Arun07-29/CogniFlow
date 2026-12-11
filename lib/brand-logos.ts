@@ -3,6 +3,7 @@ export interface BrandLogoMeta {
   alt: string;
   bgClass: string;
   imgClass?: string;
+  imgPaddingClass?: string;
 }
 
 const BRAND_LOGO_BY_KEY: Record<string, BrandLogoMeta> = {
@@ -22,13 +23,21 @@ const BRAND_LOGO_BY_KEY: Record<string, BrandLogoMeta> = {
     src: "/brands/rinks.jpg",
     alt: "Rinks logo",
     bgClass: "bg-[#38020c]",
-    imgClass: "object-cover",
+    imgClass: "object-contain",
   },
   "rundown-creative": {
     src: "/brands/rundown-creative-community.jpg",
     alt: "Rundown Creative logo",
     bgClass: "bg-[#d8be98]",
-    imgClass: "object-cover scale-[1.08]",
+    imgClass: "object-contain",
+    imgPaddingClass: "p-4",
+  },
+  rundown: {
+    src: "/brands/rundown-creative-community.jpg",
+    alt: "Rundown logo",
+    bgClass: "bg-[#d8be98]",
+    imgClass: "object-contain",
+    imgPaddingClass: "p-4",
   },
   "rundown-creative-agency": {
     src: "/brands/rundown-creative-community.jpg",
@@ -40,7 +49,8 @@ const BRAND_LOGO_BY_KEY: Record<string, BrandLogoMeta> = {
     src: "/brands/rundown-creative-community.jpg",
     alt: "Rundown Creative Community logo",
     bgClass: "bg-[#d8be98]",
-    imgClass: "object-cover scale-[1.08]",
+    imgClass: "object-contain",
+    imgPaddingClass: "p-4",
   },
 };
 
