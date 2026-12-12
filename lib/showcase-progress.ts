@@ -15,13 +15,14 @@ export interface ShowcaseDailySummary {
 }
 
 export interface RawInfluencerDateInput {
+  id: string;
   createdAt: string;
 }
 
 export interface RawOutreachDateInput {
   id: string;
+  influencerId: string;
   status: string;
-  statusUpdatedAt: string;
 }
 
 export interface RawSentMessageDateInput {
@@ -110,8 +111,8 @@ export function normalizeShowcaseDateWiseProgress(
  * Pure reference aggregation mirroring get_public_showcase_data() date_wise_progress:
  * - Strictly distinguishes influencers uploaded/added from actual completed outreach.
  * - Never counts not_contacted or draft_ready records as outreach completed.
- * - Counts sent outreach_messages by sentAt date, plus contacted outreach_records
- *   without sent messages by statusUpdatedAt date (no double counting).
+ * - Counts each influencer with completed outreach on their original CRM
+ *   creation date, regardless of when the outreach was completed.
  */
 export function aggregateShowcaseDailyProgress(input: {
   influencers: RawInfluencerDateInput[];
@@ -138,21 +139,30 @@ export function aggregateShowcaseDailyProgress(input: {
     ensureDate(key).influencers_added += 1;
   }
 
+  const influencersById = new Map(
+    input.influencers.map((influencer) => [influencer.id, influencer])
+  );
   const recordIdsWithSentMessages = new Set<string>();
 
   for (const msg of input.outreachMessages) {
     if (msg.status !== "sent") continue;
-    const key = extractUtcDateKey(msg.sentAt);
-    if (!key) continue;
+    if (!msg.sentAt || Number.isNaN(new Date(msg.sentAt).getTime())) continue;
     recordIdsWithSentMessages.add(msg.outreachRecordId);
-    ensureDate(key).outreach_completed += 1;
   }
 
+  const completedInfluencerIds = new Set<string>();
   for (const rec of input.outreachRecords) {
-    if (!CONTACTED_STATUSES.has(rec.status)) continue;
-    if (recordIdsWithSentMessages.has(rec.id)) continue;
-    const key = extractUtcDateKey(rec.statusUpdatedAt);
+    const influencer = influencersById.get(rec.influencerId);
+    if (!influencer || completedInfluencerIds.has(influencer.id)) continue;
+    if (
+      !CONTACTED_STATUSES.has(rec.status) &&
+      !recordIdsWithSentMessages.has(rec.id)
+    ) {
+      continue;
+    }
+    const key = extractUtcDateKey(influencer.createdAt);
     if (!key) continue;
+    completedInfluencerIds.add(influencer.id);
     ensureDate(key).outreach_completed += 1;
   }
 

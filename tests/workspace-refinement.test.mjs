@@ -123,33 +123,33 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
   it("separates uploaded influencers from actual completed outreach without counting imported not_contacted/draft_ready records", () => {
     const summary = aggregateShowcaseDailyProgress({
       influencers: [
-        { createdAt: "2026-12-01T08:00:00Z" },
-        { createdAt: "2026-12-01T14:30:00Z" },
-        { createdAt: "2026-12-02T09:00:00Z" },
+        { id: "inf-1", createdAt: "2026-12-01T08:00:00Z" },
+        { id: "inf-2", createdAt: "2026-12-01T14:30:00Z" },
+        { id: "inf-3", createdAt: "2026-12-02T09:00:00Z" },
       ],
       outreachRecords: [
         // Imported / draft records must NEVER count as outreach completed
         {
           id: "rec-1",
+          influencerId: "inf-1",
           status: "not_contacted",
-          statusUpdatedAt: "2026-12-01T08:00:00Z",
         },
         {
           id: "rec-2",
+          influencerId: "inf-2",
           status: "draft_ready",
-          statusUpdatedAt: "2026-12-01T10:00:00Z",
         },
         // Record with manually sent message in outreach_messages (should NOT double count)
         {
           id: "rec-3",
+          influencerId: "inf-3",
           status: "sent",
-          statusUpdatedAt: "2026-12-02T11:00:00Z",
         },
         // Imported / manually marked contacted record without sent_message snapshot
         {
           id: "rec-4",
+          influencerId: "inf-1",
           status: "replied",
-          statusUpdatedAt: "2026-12-03T16:00:00Z",
         },
       ],
       outreachMessages: [
@@ -171,10 +171,49 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
     assert.strictEqual(summary.totalAdded, 3);
     assert.strictEqual(summary.totalOutreachCompleted, 2);
     assert.deepStrictEqual(summary.rows, [
-      { date: "2026-12-01", influencers_added: 2, outreach_completed: 0 },
+      { date: "2026-12-01", influencers_added: 2, outreach_completed: 1 },
       { date: "2026-12-02", influencers_added: 1, outreach_completed: 1 },
-      { date: "2026-12-03", influencers_added: 0, outreach_completed: 1 },
     ]);
+  });
+
+  it("groups same-day and cross-day outreach by influencer creation date without duplicate completion counts", () => {
+    const summary = aggregateShowcaseDailyProgress({
+      influencers: [
+        { id: "same-day", createdAt: "2026-12-10T12:00:00Z" },
+        { id: "next-day", createdAt: "2026-12-10T23:30:00Z" },
+        { id: "utc-boundary", createdAt: "2026-12-11T00:30:00+02:00" },
+        { id: "pending", createdAt: "2026-12-11T08:00:00Z" },
+      ],
+      outreachRecords: [
+        { id: "same-day-record", influencerId: "same-day", status: "sent" },
+        { id: "next-day-record", influencerId: "next-day", status: "sent" },
+        { id: "pending-record", influencerId: "pending", status: "not_contacted" },
+      ],
+      outreachMessages: [
+        {
+          outreachRecordId: "same-day-record",
+          status: "sent",
+          sentAt: "2026-12-10T13:00:00Z",
+        },
+        {
+          outreachRecordId: "next-day-record",
+          status: "sent",
+          sentAt: "2026-12-11T09:00:00Z",
+        },
+        {
+          outreachRecordId: "next-day-record",
+          status: "sent",
+          sentAt: "2026-12-12T09:00:00Z",
+        },
+      ],
+    });
+
+    assert.deepStrictEqual(summary.rows, [
+      { date: "2026-12-10", influencers_added: 3, outreach_completed: 2 },
+      { date: "2026-12-11", influencers_added: 1, outreach_completed: 0 },
+    ]);
+    assert.strictEqual(summary.totalAdded, 4);
+    assert.strictEqual(summary.totalOutreachCompleted, 2);
   });
 
   it("normalizes and sorts RPC date_wise_progress arrays safely", () => {
@@ -194,8 +233,8 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
 
   it("filters date-wise progress accurately by individual brand without mock data", () => {
     const overall = normalizeShowcaseDateWiseProgress([
-      { date: "2026-12-01", influencers_added: 5, outreach_completed: 3 },
-      { date: "2026-12-02", influencers_added: 2, outreach_completed: 4 },
+      { date: "2026-12-01", influencers_added: 7, outreach_completed: 5 },
+      { date: "2026-12-02", influencers_added: 2, outreach_completed: 1 },
     ]);
     const brandRows = normalizeShowcaseBrandDailyProgress([
       {
@@ -214,7 +253,19 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
         brand_name: "Rinks",
         date: "2026-12-02",
         influencers_added: 2,
-        outreach_completed: 4,
+        outreach_completed: 1,
+      },
+      {
+        brand_name: "Rundown Creative",
+        date: "2026-12-01",
+        influencers_added: 1,
+        outreach_completed: 1,
+      },
+      {
+        brand_name: "Rundown Creative Community",
+        date: "2026-12-01",
+        influencers_added: 1,
+        outreach_completed: 1,
       },
     ]);
 
@@ -223,8 +274,8 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
       brandRows,
       "all"
     );
-    assert.strictEqual(allFiltered.totalAdded, 7);
-    assert.strictEqual(allFiltered.totalOutreachCompleted, 7);
+    assert.strictEqual(allFiltered.totalAdded, 9);
+    assert.strictEqual(allFiltered.totalOutreachCompleted, 6);
 
     const laGlamor = filterShowcaseDailyProgressByBrand(
       overall,
@@ -236,7 +287,35 @@ describe("Showcase date-wise Instagram outreach aggregation", () => {
 
     const rinks = filterShowcaseDailyProgressByBrand(overall, brandRows, "Rinks");
     assert.strictEqual(rinks.totalAdded, 2);
-    assert.strictEqual(rinks.totalOutreachCompleted, 4);
+    assert.strictEqual(rinks.totalOutreachCompleted, 1);
+
+    for (const brand of ["Rundown Creative", "Rundown Creative Community"]) {
+      const brandSummary = filterShowcaseDailyProgressByBrand(
+        overall,
+        brandRows,
+        brand
+      );
+      assert.strictEqual(brandSummary.totalAdded, 1);
+      assert.strictEqual(brandSummary.totalOutreachCompleted, 1);
+    }
+  });
+
+  it("uses influencers.created_at for overall and per-brand addition/completion dates in the database RPC", () => {
+    const migration = readProjectFile(
+      "supabase/migrations/20261211181900_showcase_progress_by_influencer_creation_date.sql"
+    );
+    assert.match(
+      migration,
+      /i\.created_at AT TIME ZONE 'UTC'\)::DATE AS activity_date/
+    );
+    assert.match(migration, /COUNT\(DISTINCT i\.id\)/);
+    assert.match(migration, /date_wise_brand_progress/);
+    assert.match(migration, /bi\.status = 'active'/);
+    assert.ok(!migration.includes("status_updated_at"));
+    assert.ok(!migration.includes("sent_at AT TIME ZONE"));
+    assert.ok(!migration.includes("bi.created_at AT TIME ZONE"));
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_public_showcase_data\(\) FROM anon/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_public_showcase_data\(\) TO anon, authenticated/);
   });
 });
 

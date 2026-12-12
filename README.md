@@ -53,6 +53,86 @@ The main code areas are:
 - [`tests/`](./tests/) — Node-based tests.
 - [`docs/`](./docs/) — product and engineering documentation.
 
+### 1. Database Architecture Overview
+
+All 11 business tables live in the `public` PostgreSQL schema, scoped by `organization_id` with Row-Level Security (RLS) via `public.is_org_admin(organization_id)` and linked to `auth.users` for administrator authentication.
+
+```mermaid
+erDiagram
+    auth_users["auth.users"] ||--o{ organization_members : "authenticates"
+    organizations ||--o| organization_members : "has single admin"
+    organizations ||--o{ brands : "owns"
+    organizations ||--o{ influencers : "catalogs"
+    organizations ||--o{ import_jobs : "tracks"
+    organizations ||--o{ audit_logs : "records"
+
+    brands ||--o{ brand_influencers : "assigns"
+    influencers ||--o{ brand_influencers : "assigned to"
+    brands ||--o{ campaigns : "runs"
+    brands |o--o{ import_jobs : "targets (optional)"
+
+    brand_influencers ||--o| outreach_records : "tracks (1 per pair)"
+    campaigns |o--o{ outreach_records : "groups (optional)"
+
+    outreach_records ||--o{ ai_generations : "audits AI drafts"
+    outreach_records ||--o{ outreach_messages : "contains"
+    ai_generations |o--o{ outreach_messages : "originates (optional)"
+```
+
+### 2. Overall System Architecture
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser (React 19 + Next.js App Router UI)"]
+        UI_Private["Admin Workspace (/(dashboard)/*, /login)"]
+        UI_Public["Public Showcase (/showcase)"]
+    end
+
+    subgraph NextServer["Next.js 16 Server Layer (App Router)"]
+        Proxy["Request Proxy (proxy.ts)"]
+        AuthGuard["Session & Admin Check (lib/auth.ts)"]
+        Actions["Server Actions (lib/actions/* & ExcelJS .xlsx import)"]
+        SupabaseSSR["Supabase SSR Client (lib/supabase/server.ts)"]
+        AIRouter["AI Prompt Builder & Provider Router (lib/ai/*)"]
+    end
+
+    subgraph Supabase["Supabase"]
+        SupaAuth["Supabase Auth"]
+        RLS["PostgreSQL RLS (is_org_admin)"]
+        Postgres["PostgreSQL (11 public.* tables, triggers, & get_public_showcase_data RPC)"]
+    end
+
+    subgraph AIProviders["AI Providers (Server-Side Only)"]
+        Gemini["Google Gemini (Primary)"]
+        Groq["Groq (Auto Fallback)"]
+        OptionalCloud["OpenAI / Anthropic (Optional Explicit)"]
+        Ollama["Local Ollama (Local Dev Only, Disabled on Vercel)"]
+    end
+
+    UI_Private -->|"Page requests & Server Action mutations"| Proxy
+    UI_Public -->|"Unauthenticated page request"| Proxy
+    Proxy -->|"Refresh session cookies & guard routes"| AuthGuard
+    Proxy -->|"Allow /showcase"| UI_Public
+
+    AuthGuard -->|"Verify user & admin role"| SupabaseSSR
+    UI_Private -->|"Invoke mutations"| Actions
+    Actions -->|"Authorize admin"| AuthGuard
+    Actions -->|"Read / write scoped data"| SupabaseSSR
+    UI_Public -->|"Call public RPC"| SupabaseSSR
+
+    SupabaseSSR -->|"Session & JWT"| SupaAuth
+    SupabaseSSR -->|"Scoped SQL"| RLS
+    RLS --> Postgres
+    SupabaseSSR -->|"Anon key RPC"| Postgres
+
+    Actions -->|"Generate outreach draft"| AIRouter
+    AIRouter -->|"Primary"| Gemini
+    AIRouter -->|"Fallback on availability errors"| Groq
+    AIRouter -->|"Explicit selection"| OptionalCloud
+    AIRouter -->|"Localhost HTTP (non-Vercel)"| Ollama
+    AIRouter -->|"Persist prompt & output provenance"| SupabaseSSR
+```
+
 ## Authentication and database security
 
 Supabase Auth issues the application session. The application checks that a signed-in user has the administrator role for an organization, while database row-level security applies organization-scoped policies. The migrations also define database constraints and triggers for relational integrity, outreach status auditing, and message lifecycle rules.
