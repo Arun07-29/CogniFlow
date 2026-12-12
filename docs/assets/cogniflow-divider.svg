@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 16" width="1200" height="16" fill="none" role="presentation">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 12" width="1200" height="12" fill="none" role="presentation">
   <defs>
-    <linearGradient id="divGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#303030" stop-opacity="0" />
-      <stop offset="42%" stop-color="#303030" stop-opacity="0.9" />
-      <stop offset="50%" stop-color="#2BEE34" stop-opacity="0.85" />
-      <stop offset="58%" stop-color="#303030" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#303030" stop-opacity="0" />
+    <linearGradient id="cfDiv" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#27272A" stop-opacity="0" />
+      <stop offset="40%" stop-color="#27272A" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#2BEE34" stop-opacity="0.7" />
+      <stop offset="60%" stop-color="#27272A" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#27272A" stop-opacity="0" />
     </linearGradient>
   </defs>
-  <rect x="0" y="7.25" width="1200" height="1.5" fill="url(#divGrad)" />
-  <circle cx="600" cy="8" r="3" fill="#2BEE34" />
+  <rect x="0" y="5.5" width="1200" height="1" fill="url(#cfDiv)" />
+  <circle cx="600" cy="6" r="2.5" fill="#2BEE34" />
 </svg>
