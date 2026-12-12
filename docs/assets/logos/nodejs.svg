@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="40" height="40" role="img" aria-label="Node.js">
+  <path fill="#5FA04E" d="M64 10 L110.8 37 V91 L64 118 L17.2 91 V37 Z" />
+  <path fill="#FFFFFF" d="M64 31 L89 45.5 V74.5 L64 89 L39 74.5 V45.5 Z" fill-opacity="0.16" />
+  <text x="64" y="72" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700">JS</text>
+</svg>
