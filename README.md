@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./docs/assets/cogniflow-logo.png" alt="CogniFlow logo" width="124" />
+<img src="./docs/assets/cogniflow-logo.png" alt="CogniFlow logo" width="198" />
 
 <br /><br />
 
@@ -14,10 +14,10 @@
 
 <br />
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-09090B?style=flat-square&logo=nextdotjs&logoColor=FFFFFF)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-09090B?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-09090B?style=flat-square&logo=typescript&logoColor=3178C6)](https://www.typescriptlang.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_RLS-09090B?style=flat-square&logo=supabase&logoColor=3ECF8E)](https://supabase.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-111111?style=flat-square&labelColor=F5C400)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-111111?style=flat-square&labelColor=F5C400)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-111111?style=flat-square&labelColor=F5C400)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_RLS-111111?style=flat-square&labelColor=F5C400)](https://supabase.com/)
 
 </div>
 
@@ -52,48 +52,15 @@ AI assists with drafting outreach messages, while human administrators remain re
 
 ## Technology Stack
 
-<div align="center">
+| Layer | Technologies |
+|---|---|
+| Web application | [Next.js 16](https://nextjs.org/), [React 19](https://react.dev/), [TypeScript 5](https://www.typescriptlang.org/) |
+| Styling and UI | [Tailwind CSS 4](https://tailwindcss.com/), Base UI primitives, shadcn component setup, Lucide React |
+| Data and authentication | [Supabase](https://supabase.com/) SSR/client libraries, [PostgreSQL](https://www.postgresql.org/) |
+| Integrations | ExcelJS for `.xlsx`; Gemini primary and Groq fallback for automatic AI routing |
+| Runtime and tests | [Node.js 20.9+](https://nodejs.org/), Node.js built-in test runner |
 
-<table>
-  <tr>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/nextjs.svg" width="34" height="34" alt="Next.js" /><br />
-      <sub><a href="https://nextjs.org/"><strong>Next.js 16</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/react.svg" width="34" height="34" alt="React" /><br />
-      <sub><a href="https://react.dev/"><strong>React 19</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/typescript.svg" width="34" height="34" alt="TypeScript" /><br />
-      <sub><a href="https://www.typescriptlang.org/"><strong>TypeScript 5</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/tailwindcss.svg" width="34" height="34" alt="Tailwind CSS" /><br />
-      <sub><a href="https://tailwindcss.com/"><strong>Tailwind CSS 4</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/supabase.svg" width="34" height="34" alt="Supabase" /><br />
-      <sub><a href="https://supabase.com/"><strong>Supabase</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/postgresql.svg" width="34" height="34" alt="PostgreSQL" /><br />
-      <sub><a href="https://www.postgresql.org/"><strong>PostgreSQL</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/nodejs.svg" width="34" height="34" alt="Node.js" /><br />
-      <sub><a href="https://nodejs.org/"><strong>Node.js 20.9+</strong></a></sub>
-    </td>
-    <td align="center" width="110">
-      <img src="./docs/assets/logos/gemini.svg" width="34" height="34" alt="Google Gemini" /><br />
-      <sub><a href="https://ai.google.dev/"><strong>Gemini AI</strong></a></sub>
-    </td>
-  </tr>
-</table>
-
-</div>
-
-Supporting libraries include Base UI primitives, shadcn component setup, Lucide React, ExcelJS (`.xlsx` parsing), `@supabase/ssr`, and the Node.js built-in test runner. Exact versions are declared in [`package.json`](./package.json) and locked in [`package-lock.json`](./package-lock.json).
+Exact dependency versions are declared in [`package.json`](./package.json) and locked in [`package-lock.json`](./package-lock.json).
 
 <img src="./docs/assets/cogniflow-divider.svg" alt="" width="100%" />
 
@@ -103,177 +70,126 @@ CogniFlow follows a **Next.js-first architecture** using the **Next.js 16 App Ro
 
 | Layer | Responsibility |
 |---|---|
-| **Presentation layer** | Administrator workspace, creator management, and the public `/showcase`. |
-| **Application layer** | Session checks, administrator authorization, Server Actions, `.xlsx` imports, and AI orchestration. |
-| **Data layer** | Organization-scoped PostgreSQL records, relational integrity, Row-Level Security, and RPC functions. |
+| **Presentation** | Private administrator workspace and the public progress showcase. |
+| **Application** | Next.js server handles authenticated workflows, data access, imports, and AI-assisted drafting. |
+| **Data & infrastructure** | Supabase Auth and PostgreSQL provide sessions, persistent data, and row-level access policies. |
+| **External AI providers** | Gemini is primary, Groq is the automatic fallback, OpenAI/Anthropic are optional, and Ollama is local-only. |
 
 ```mermaid
-flowchart TB
-    classDef client fill:#141414,stroke:#303030,color:#F4F4F5,stroke-width:1.4px
-    classDef server fill:#0B0B0E,stroke:#2BEE34,color:#F4F4F5,stroke-width:1.4px
-    classDef data fill:#071A08,stroke:#2BEE34,color:#F4F4F5,stroke-width:1.4px
-    classDef ext fill:#141414,stroke:#52525B,color:#E4E4E7,stroke-width:1.2px
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#FFFFFF","primaryTextColor":"#111111","primaryBorderColor":"#F5C400","lineColor":"#111111","secondaryColor":"#FFFDF2","tertiaryColor":"#F5F5F5","fontFamily":"Arial, sans-serif"},"flowchart":{"curve":"basis","nodeSpacing":34,"rankSpacing":42}}}%%
+flowchart LR
+    classDef presentation fill:#FFFDF2,stroke:#F5C400,color:#111111,stroke-width:2px
+    classDef application fill:#FFFFFF,stroke:#111111,color:#111111,stroke-width:1.5px
+    classDef data fill:#F5F5F5,stroke:#111111,color:#111111,stroke-width:1.5px
+    classDef provider fill:#FFFFFF,stroke:#777777,color:#111111,stroke-width:1.2px
 
-    subgraph Client["Browser"]
-        B["Admin UI (/(dashboard)/*, /login)"]:::client
-        P["Public Showcase (/showcase)"]:::client
+    subgraph Presentation["PRESENTATION"]
+        direction TB
+        ADMIN["Administrator workspace"]:::presentation
+        SHOWCASE["Public progress showcase"]:::presentation
     end
 
-    subgraph Next["Next.js App Router (Frontend & Server Layer)"]
-        PR["Request Proxy (proxy.ts)"]:::server
-        AU["Session & Admin Authorization (lib/auth.ts)"]:::server
-        SA["Server Actions & App Logic (lib/actions/*)"]:::server
-        EX["ExcelJS .xlsx Import (lib/excel-import.ts)"]:::server
-        AI["AI Orchestration (lib/ai/*)"]:::server
+    subgraph Application["APPLICATION"]
+        direction TB
+        SERVER["Next.js application server"]:::application
+        AI["AI-assisted drafting"]:::application
     end
 
-    subgraph Supabase["Supabase Platform"]
-        AUTH["Supabase Auth (Sessions & JWT)"]:::data
-        PG["PostgreSQL with Row-Level Security (11 public.* tables + triggers)"]:::data
-        RPC["Public Showcase RPC (get_public_showcase_data)"]:::data
+    subgraph Data["DATA & INFRASTRUCTURE"]
+        direction TB
+        AUTH["Supabase Auth"]:::data
+        DB["Supabase PostgreSQL<br/>organization-scoped policies"]:::data
     end
 
-    subgraph Providers["External & Local AI Integrations"]
-        G["Google Gemini (Primary)"]:::ext
-        Q["Groq (Eligible-Failure Fallback)"]:::ext
-        O["OpenAI / Anthropic (Optional Explicit)"]:::ext
-        L["Local Ollama (Local Dev Only, Disabled on Vercel)"]:::ext
+    subgraph Providers["EXTERNAL AI PROVIDERS"]
+        direction TB
+        GEMINI["Gemini · primary"]:::provider
+        GROQ["Groq · fallback"]:::provider
+        OPTIONAL["OpenAI / Anthropic<br/>optional selection"]:::provider
+        OLLAMA["Ollama · local development"]:::provider
     end
 
-    B -->|"Page requests & mutations"| PR
-    PR -->|"Validate session & admin role"| AU
-    AU -->|"Verify user"| AUTH
-    AU -->|"Authorized"| SA
-    SA -->|"Cookie-aware SSR client"| PG
-    SA --> EX
-    SA --> AI
-
-    P -->|"Unauthenticated request"| PR
-    PR -->|"Allow /showcase"| RPC
-    RPC --> PG
-
-    AI --> G
-    AI -.->|"Eligible failure"| Q
-    AI -.->|"Explicit selection"| O
-    AI -.->|"Localhost only"| L
+    ADMIN <-->|"authenticated request / response"| SERVER
+    SHOWCASE <-->|"public request / response"| SERVER
+    SERVER <-->|"admin session checks"| AUTH
+    SERVER <-->|"private data and public showcase"| DB
+    SERVER --> AI
+    AI <-->|"primary request / response"| GEMINI
+    AI -.->|"eligible Gemini failure"| GROQ
+    AI -.->|"optional selection"| OPTIONAL
+    AI -.->|"local only"| OLLAMA
 ```
 
-**How a typical authenticated operation works:**
-1. **Authenticate** — Supabase Auth establishes the user's session.
-2. **Authorize** — `proxy.ts` refreshes cookies and application-level checks (`verifyAdminSession()`) verify administrator membership.
-3. **Execute** — Next.js Server Actions perform the requested business operation.
-4. **Protect** — PostgreSQL RLS independently enforces organization-level data access.
-5. **Persist** — The cookie-aware Supabase SSR client reads or writes the relevant records.
+Authenticated requests are checked by the application and scoped again by PostgreSQL row-level policies. The public showcase requests its data through Supabase; AI drafts are generated server-side and returned for human review.
 
 <img src="./docs/assets/cogniflow-divider.svg" alt="" width="100%" />
 
 ## Database Architecture
 
-CogniFlow stores application data in **11 business tables** in the `public` schema (defined in [`20261111000000_init_cogniflow_v4_2.sql`](./supabase/migrations/20261111000000_init_cogniflow_v4_2.sql)), alongside Supabase's managed `auth.users` table (`AUTH_USERS` below).
+CogniFlow stores application data in **11 business tables** in PostgreSQL. Supabase Auth also provides the managed user identity records referenced by the application.
 
 | Domain | Tables | Purpose |
 |---|---|---|
-| **Identity & tenancy** | `organizations`, `organization_members` | Agency ownership and administrator membership. |
-| **Creator management** | `brands`, `influencers`, `brand_influencers` | Brand workspaces, creator catalog, and brand assignments. |
-| **Campaign operations** | `campaigns`, `import_jobs` | Campaign organization and `.xlsx` import tracking. |
-| **Outreach** | `outreach_records`, `outreach_messages` | Creator outreach status and message lifecycle. |
-| **AI & auditing** | `ai_generations`, `audit_logs` | AI generation provenance and operational audit history. |
+| **Identity & tenancy** | Organizations, administrator membership | Agency ownership and authorized administrators. |
+| **Creator management** | Creator catalog, brand-creator assignments | Shared profiles and brand-specific relationships. |
+| **Campaigns** | Brand workspaces, campaigns | Campaigns belong to a brand workspace. |
+| **Outreach** | Outreach records, message history | Tracks creator-brand progress and human-managed messages. |
+| **AI & auditing** | AI drafts, import history, audit trail | Records generated drafts, imports, and status changes. |
 
 ```mermaid
-erDiagram
-    AUTH_USERS ||--o{ ORGANIZATION_MEMBERS : "user_id"
-    ORGANIZATIONS ||--o{ ORGANIZATION_MEMBERS : "has_members"
-    ORGANIZATIONS ||--o{ BRANDS : "owns"
-    ORGANIZATIONS ||--o{ INFLUENCERS : "catalogs"
-    ORGANIZATIONS ||--o{ IMPORT_JOBS : "tracks"
-    ORGANIZATIONS ||--o{ AUDIT_LOGS : "records"
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#FFFFFF","primaryTextColor":"#111111","primaryBorderColor":"#F5C400","lineColor":"#111111","secondaryColor":"#FFFDF2","tertiaryColor":"#F5F5F5","fontFamily":"Arial, sans-serif"},"flowchart":{"curve":"basis","nodeSpacing":26,"rankSpacing":34}}}%%
+flowchart TB
+    classDef entity fill:#FFFFFF,stroke:#111111,color:#111111,stroke-width:1.4px
+    classDef anchor fill:#FFFDF2,stroke:#F5C400,color:#111111,stroke-width:2px
+    classDef record fill:#F5F5F5,stroke:#111111,color:#111111,stroke-width:1.4px
 
-    BRANDS ||--o{ BRAND_INFLUENCERS : "includes"
-    INFLUENCERS ||--o{ BRAND_INFLUENCERS : "assigned_to"
-    BRANDS ||--o{ CAMPAIGNS : "manages"
-    BRANDS |o--o{ IMPORT_JOBS : "targets"
+    subgraph Identity["IDENTITY & TENANCY"]
+        direction LR
+        ORG["Organization"]:::anchor
+        MEMBER["Administrator membership"]:::entity
+        ORG -->|"has"| MEMBER
+    end
 
-    BRAND_INFLUENCERS ||--o| OUTREACH_RECORDS : "tracks"
-    CAMPAIGNS |o--o{ OUTREACH_RECORDS : "groups"
+    subgraph Creators["CREATOR MANAGEMENT"]
+        direction LR
+        CREATOR["Creator profile"]:::entity
+        LINK["Brand-creator relationship"]:::entity
+        CREATOR -->|"can be linked to brands"| LINK
+    end
 
-    OUTREACH_RECORDS ||--o{ AI_GENERATIONS : "generates"
-    OUTREACH_RECORDS ||--o{ OUTREACH_MESSAGES : "contains"
-    AI_GENERATIONS |o--o{ OUTREACH_MESSAGES : "originates"
+    subgraph Campaigns["CAMPAIGNS"]
+        direction LR
+        BRAND["Brand workspace"]:::anchor
+        CAMPAIGN["Campaign"]:::entity
+        BRAND -->|"organizes"| CAMPAIGN
+    end
 
-    AUTH_USERS {
-        uuid id PK
-    }
-    ORGANIZATIONS {
-        uuid id PK
-        string slug UK
-    }
-    ORGANIZATION_MEMBERS {
-        uuid id PK
-        uuid organization_id FK
-        uuid user_id FK
-        string role
-    }
-    BRANDS {
-        uuid id PK
-        uuid organization_id FK
-        string slug
-    }
-    INFLUENCERS {
-        uuid id PK
-        uuid organization_id FK
-        string normalized_handle
-    }
-    BRAND_INFLUENCERS {
-        uuid id PK
-        uuid organization_id FK
-        uuid brand_id FK
-        uuid influencer_id FK
-    }
-    CAMPAIGNS {
-        uuid id PK
-        uuid organization_id FK
-        uuid brand_id FK
-        string status
-    }
-    OUTREACH_RECORDS {
-        uuid id PK
-        uuid organization_id FK
-        uuid brand_influencer_id FK
-        uuid campaign_id FK
-        string status
-    }
-    AI_GENERATIONS {
-        uuid id PK
-        uuid organization_id FK
-        uuid outreach_record_id FK
-        string provider
-        string model
-    }
-    OUTREACH_MESSAGES {
-        uuid id PK
-        uuid organization_id FK
-        uuid outreach_record_id FK
-        uuid ai_generation_id FK
-        string status
-    }
-    IMPORT_JOBS {
-        uuid id PK
-        uuid organization_id FK
-        uuid brand_id FK
-        uuid imported_by FK
-        string status
-    }
-    AUDIT_LOGS {
-        uuid id PK
-        uuid organization_id FK
-        uuid actor_id FK
-        string entity_type
-    }
+    subgraph Outreach["OUTREACH"]
+        direction LR
+        RECORD["Outreach progress"]:::record
+        MESSAGE["Message history"]:::entity
+        RECORD -->|"contains"| MESSAGE
+    end
+
+    subgraph Audit["AI & AUDITING"]
+        direction LR
+        GENERATION["AI draft record"]:::entity
+        IMPORT["Import history"]:::entity
+        LOG["Audit trail"]:::entity
+    end
+
+    ORG -->|"owns"| BRAND
+    ORG -->|"catalogs"| CREATOR
+    ORG -->|"tracks"| IMPORT
+    ORG -->|"records changes in"| LOG
+    BRAND -->|"evaluates creators through"| LINK
+    LINK -->|"starts"| RECORD
+    CAMPAIGN -.->|"may group"| RECORD
+    RECORD -->|"may have drafts from"| GENERATION
+    GENERATION -.->|"may inform"| MESSAGE
 ```
 
-**Organization isolation & RLS:** Every business table includes `organization_id` and enforces Row-Level Security via `public.is_org_admin(organization_id)` (checking `organization_members` for `user_id = auth.uid()` and `role = 'admin'`). Direct table privileges are revoked from `anon` and `PUBLIC`; unauthenticated access is limited to `public.get_public_showcase_data()`.
-
-**Membership & scoped uniqueness:** In `organization_members`, the table schema allows multiple members per organization (`UNIQUE(organization_id, user_id)`), while the partial unique index `uq_one_admin_per_organization` (`WHERE role = 'admin'`) enforces at most one administrator per organization. Uniqueness for `brands.slug` (`UNIQUE(organization_id, slug)`) and `influencers.normalized_handle` (`UNIQUE(organization_id, normalized_handle)`) is organization-scoped rather than global.
+This is a user-facing overview, not the full schema. See **[Detailed database architecture](./docs/database-architecture.md)** for all 11 tables, columns, key constraints, and relationship details. The schema also enforces organization-scoped access and cross-brand consistency; the public showcase disclosure above remains applicable.
 
 <img src="./docs/assets/cogniflow-divider.svg" alt="" width="100%" />
 

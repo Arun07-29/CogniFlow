@@ -1,70 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" fill="none" role="img" aria-label="CogniFlow — Creator Relationship Management &amp; Outreach Platform">
-  <defs>
-    <radialGradient id="heroGlow" cx="85%" cy="24%" r="48%">
-      <stop offset="0%" stop-color="#2BEE34" stop-opacity="0.14" />
-      <stop offset="55%" stop-color="#071A08" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#09090B" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="frameBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#303030" />
-      <stop offset="50%" stop-color="#2BEE34" stop-opacity="0.35" />
-      <stop offset="100%" stop-color="#303030" />
-    </linearGradient>
-    <linearGradient id="ruleAccent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#2BEE34" stop-opacity="0.85" />
-      <stop offset="60%" stop-color="#303030" stop-opacity="0.6" />
-      <stop offset="100%" stop-color="#303030" stop-opacity="0" />
-    </linearGradient>
-    <pattern id="subtleGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#262626" stroke-width="0.6" stroke-opacity="0.45" />
-    </pattern>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" role="img" aria-labelledby="title description">
+  <title id="title">CogniFlow — creator relationships and outreach</title>
+  <desc id="description">A concise overview of CogniFlow's creator relationship management and outreach workflow.</desc>
+  <rect x="1" y="1" width="1198" height="258" rx="18" fill="#FFFFFF" stroke="#D8D8D8" stroke-width="1.5" />
+  <path d="M24 28v-8h94" fill="none" stroke="#F5C400" stroke-width="4" />
+  <path d="M1082 232h94v-8" fill="none" stroke="#F5C400" stroke-width="4" />
 
-  <!-- Near-black foundation -->
-  <rect width="1200" height="320" rx="22" fill="#09090B" />
-  <rect x="10" y="10" width="1180" height="300" rx="18" fill="#141414" stroke="#27272A" stroke-width="1" />
-  <rect x="18" y="18" width="1164" height="284" rx="14" fill="#0B0B0E" stroke="url(#frameBorder)" stroke-width="1" />
-  <rect x="18" y="18" width="1164" height="284" rx="14" fill="url(#subtleGrid)" />
-  <rect x="18" y="18" width="1164" height="284" rx="14" fill="url(#heroGlow)" />
+  <text x="64" y="68" fill="#111111" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" letter-spacing="2">CREATOR RELATIONSHIP MANAGEMENT</text>
+  <rect x="64" y="82" width="54" height="4" rx="2" fill="#F5C400" />
 
-  <!-- Minimalist Pipeline Topology (Right) -->
-  <g opacity="0.92">
-    <circle cx="985" cy="160" r="72" stroke="#27272A" stroke-width="1" stroke-dasharray="4 6" />
-    <circle cx="985" cy="160" r="44" stroke="#2BEE34" stroke-opacity="0.32" stroke-width="1.2" />
-    <circle cx="985" cy="160" r="14" fill="#071A08" stroke="#2BEE34" stroke-width="1.8" />
-    <circle cx="985" cy="160" r="3.5" fill="#2BEE34" />
+  <text x="64" y="145" fill="#111111" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="700" letter-spacing="-1">Creator relationships,</text>
+  <text x="64" y="199" fill="#111111" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="700" letter-spacing="-1">managed with intention.</text>
+  <text x="66" y="229" fill="#555555" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400">Organize brand workspaces, coordinate outreach, and keep people in control of every message.</text>
 
-    <line x1="913" y1="160" x2="848" y2="160" stroke="#303030" stroke-width="1.2" />
-    <line x1="1036" y1="112" x2="1096" y2="78" stroke="#2BEE34" stroke-opacity="0.4" stroke-width="1.2" />
-    <line x1="1036" y1="208" x2="1096" y2="242" stroke="#303030" stroke-width="1.2" />
-
-    <circle cx="848" cy="160" r="4.5" fill="#141414" stroke="#2BEE34" stroke-width="1.5" />
-    <circle cx="1096" cy="78" r="4.5" fill="#2BEE34" />
-    <circle cx="1096" cy="242" r="4.5" fill="#141414" stroke="#3F3F46" stroke-width="1.5" />
-  </g>
-
-  <!-- Eyebrow Label -->
-  <rect x="56" y="48" width="316" height="26" rx="13" fill="#071A08" stroke="#2BEE34" stroke-opacity="0.45" stroke-width="1" />
-  <circle cx="72" cy="61" r="3" fill="#2BEE34" />
-  <text x="84" y="65" fill="#2BEE34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.6">CREATOR RELATIONSHIP MANAGEMENT</text>
-
-  <!-- Title -->
-  <text x="56" y="132" fill="#F4F4F5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="48" font-weight="700" letter-spacing="-1">CogniFlow</text>
-
-  <!-- Subtle Horizontal Rule -->
-  <rect x="56" y="152" width="460" height="1.5" fill="url(#ruleAccent)" />
-
-  <!-- Value Proposition -->
-  <text x="56" y="188" fill="#E4E4E7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="500">
-    Discover creators. Manage brand relationships. Coordinate manual outreach.
-  </text>
-  <text x="56" y="214" fill="#929292" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400">
-    Organization-scoped admin workspace, grounded AI drafting, and public progress showcase.
-  </text>
-
-  <!-- Clean Architecture Metadata Line -->
-  <g transform="translate(56, 246)">
-    <circle cx="5" cy="10" r="3" fill="#2BEE34" />
-    <text x="16" y="14" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="500">Next.js 16 App Router  ·  Supabase Auth &amp; PostgreSQL RLS  ·  Gemini, Groq &amp; Local Ollama</text>
+  <g transform="translate(916 78)">
+    <path d="M0 56h110m0 0 18-18m-18 18 18 18" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="0" cy="56" r="7" fill="#FFFFFF" stroke="#111111" stroke-width="2" />
+    <circle cx="54" cy="56" r="7" fill="#F5C400" stroke="#111111" stroke-width="2" />
+    <circle cx="110" cy="56" r="7" fill="#FFFFFF" stroke="#111111" stroke-width="2" />
+    <text x="0" y="92" text-anchor="middle" fill="#555555" font-family="Arial, Helvetica, sans-serif" font-size="12">Discover</text>
+    <text x="54" y="92" text-anchor="middle" fill="#555555" font-family="Arial, Helvetica, sans-serif" font-size="12">Review</text>
+    <text x="110" y="92" text-anchor="middle" fill="#555555" font-family="Arial, Helvetica, sans-serif" font-size="12">Reach out</text>
+    <path d="M7 134h116" stroke="#D8D8D8" stroke-width="1" />
+    <text x="65" y="158" text-anchor="middle" fill="#555555" font-family="Arial, Helvetica, sans-serif" font-size="12">Human-led outreach</text>
   </g>
 </svg>
