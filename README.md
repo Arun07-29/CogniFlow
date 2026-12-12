@@ -109,12 +109,32 @@ The Next.js App Router is both the web application and server layer. There is no
 
 ### Database Architecture Overview
 
-The business data resides in 11 tables in the `public` PostgreSQL schema, defined in [`20261111000000_init_cogniflow_v4_2.sql`](./supabase/migrations/20261111000000_init_cogniflow_v4_2.sql). Organization-owned records are scoped using `organization_id` and Row-Level Security through `public.is_org_admin(organization_id)`. `AUTH_USERS` below represents Supabase's `auth.users` table.
+## Engineering Architecture
+
+CogniFlow follows a **Next.js-first architecture**: the App Router handles the application interface and server-side operations, Supabase provides authentication and the PostgreSQL data layer, and AI providers power human-reviewed message generation.
+
+The system is organized into three architectural layers:
+
+| Layer | Responsibility |
+|---|---|
+| **Data layer** | Organization-scoped records, relational integrity, RLS and database functions. |
+| **Application layer** | Authentication, workspace operations, business logic, imports and AI orchestration. |
+| **Presentation layer** | Administrator workspace, creator management and the public showcase. |
+
+---
+
+### 01 — Data Architecture
+
+<sub>POSTGRESQL · RELATIONAL MODEL · ROW-LEVEL SECURITY</sub>
+
+CogniFlow's business data is stored in **11 tables** in the `public` PostgreSQL schema. The initial schema is defined in [`20261111000000_init_cogniflow_v4_2.sql`](./supabase/migrations/20261111000000_init_cogniflow_v4_2.sql).
+
+The model separates agency ownership, brand relationships, creator assignments, outreach activity and AI-generated content.
 
 ```mermaid
 erDiagram
     AUTH_USERS ||--o{ organization_members : authenticates
-    organizations ||--o| organization_members : has_single_admin
+    organizations ||--o| organization_members : has_admin
     organizations ||--o{ brands : owns
     organizations ||--o{ influencers : catalogs
     organizations ||--o{ import_jobs : tracks
@@ -122,87 +142,154 @@ erDiagram
 
     brands ||--o{ brand_influencers : assigns
     influencers ||--o{ brand_influencers : assigned_to
-    brands ||--o{ campaigns : runs
-    brands |o--o{ import_jobs : optionally_targets
+    brands ||--o{ campaigns : manages
+    brands |o--o{ import_jobs : targets
 
-    brand_influencers ||--o| outreach_records : tracks_pair
-    campaigns |o--o{ outreach_records : optionally_groups
+    brand_influencers ||--o| outreach_records : tracks
+    campaigns |o--o{ outreach_records : groups
 
-    outreach_records ||--o{ ai_generations : audits_drafts
+    outreach_records ||--o{ ai_generations : generates
     outreach_records ||--o{ outreach_messages : contains
-    ai_generations |o--o{ outreach_messages : optionally_originates
+    ai_generations |o--o{ outreach_messages : originates
 ```
 
-### Overall System Architecture
+<sub>AUTH_USERS represents Supabase's `auth.users` table; it is not one of the 11 public business tables.</sub>
+
+**The data model, by responsibility**
+
+| Domain | Tables | Purpose |
+|---|---|---|
+| Identity & tenancy | `organizations`, `organization_members` | Agency ownership and administrator membership. |
+| Creator management | `brands`, `influencers`, `brand_influencers` | Brand workspaces, creator records and brand assignments. |
+| Campaign operations | `campaigns`, `import_jobs` | Campaign organization and spreadsheet-import tracking. |
+| Outreach | `outreach_records`, `outreach_messages` | Creator outreach status and message lifecycle. |
+| AI & auditing | `ai_generations`, `audit_logs` | AI generation provenance and operational audit history. |
+
+**Data isolation:** Organization-owned records use `organization_id`. PostgreSQL Row-Level Security enforces access through `public.is_org_admin(organization_id)`.
+
+---
+
+### 02 — Application Architecture
+
+<sub>REQUEST FLOW · SERVER OPERATIONS · EXTERNAL SERVICES</sub>
+
+The browser communicates with the Next.js application. Server-side operations use authenticated Supabase clients for private data access, while the public showcase uses its separately exposed RPC.
 
 ```mermaid
 flowchart TB
-    subgraph Browser["Browser — React 19 and Next.js App Router"]
-        UI_Private["Administrator workspace and login"]
-        UI_Public["Public showcase"]
+    subgraph CLIENT["01 · PRESENTATION"]
+        direction LR
+        ADMIN["Admin Workspace"]
+        SHOWCASE["Public Showcase"]
     end
 
-    subgraph NextServer["Next.js 16 server layer"]
-        Proxy["Request proxy — proxy.ts"]
-        AuthGuard["Session and administrator checks — lib/auth.ts"]
-        Actions["Server actions and ExcelJS import"]
-        SupabaseSSR["Cookie-aware Supabase server client"]
-        AIRouter["AI prompt builder and provider router"]
+    subgraph APP["02 · NEXT.JS APPLICATION"]
+        direction TB
+        PROXY["Request Proxy"]
+        AUTH["Session & Admin Authorization"]
+        ACTIONS["Server Actions"]
+        SUPA_CLIENT["Cookie-aware Supabase Client"]
+        IMPORT["ExcelJS Import Pipeline"]
+        AI["AI Message Orchestrator"]
     end
 
-    subgraph Supabase["Supabase platform"]
-        SupaAuth["Supabase Auth"]
+    subgraph DATA["03 · SUPABASE DATA PLATFORM"]
+        direction TB
+        AUTH_SERVICE["Supabase Auth"]
         RLS["PostgreSQL Row-Level Security"]
-        Postgres["PostgreSQL — 11 business tables and RPC"]
+        DB[("PostgreSQL · 11 Business Tables")]
+        RPC["Public Showcase RPC"]
     end
 
-    subgraph AIProviders["Server-side AI providers"]
-        Gemini["Google Gemini — primary"]
-        Groq["Groq — automatic fallback"]
-        OptionalCloud["OpenAI and Anthropic — explicit selection"]
-        Ollama["Ollama — local development only"]
+    subgraph PROVIDERS["04 · AI PROVIDERS"]
+        direction LR
+        GEMINI["Gemini · Primary"]
+        GROQ["Groq · Fallback"]
+        OPTIONAL["OpenAI / Anthropic"]
+        LOCAL["Ollama · Local"]
     end
 
-    UI_Private --> Proxy
-    UI_Public --> Proxy
-    Proxy --> AuthGuard
-    Proxy --> UI_Public
-    UI_Private --> Actions
-    Actions --> AuthGuard
-    AuthGuard --> SupabaseSSR
-    Actions --> SupabaseSSR
-    UI_Public -->|"Public RPC request"| SupabaseSSR
+    ADMIN --> PROXY
+    SHOWCASE --> PROXY
+    PROXY --> AUTH
+    AUTH --> ACTIONS
+    ACTIONS --> SUPA_CLIENT
+    ACTIONS --> IMPORT
+    IMPORT --> SUPA_CLIENT
 
-    SupabaseSSR --> SupaAuth
-    SupabaseSSR --> RLS
-    RLS --> Postgres
-    SupabaseSSR -->|"Anonymous RPC access"| Postgres
+    SUPA_CLIENT --> AUTH_SERVICE
+    SUPA_CLIENT --> RLS
+    RLS --> DB
 
-    Actions -->|"Draft generation"| AIRouter
-    AIRouter -->|"Primary"| Gemini
-    AIRouter -->|"Fallback for eligible availability failures"| Groq
-    AIRouter -->|"Explicit provider selection"| OptionalCloud
-    AIRouter -->|"Local endpoint, non-Vercel"| Ollama
-    AIRouter -->|"Persist generation provenance"| SupabaseSSR
+    SHOWCASE -->|"Anonymous public request"| RPC
+    RPC --> DB
+
+    ACTIONS --> AI
+    AI --> GEMINI
+    AI -.->|"Eligible fallback"| GROQ
+    AI -.->|"Explicit selection"| OPTIONAL
+    AI -.->|"Local development"| LOCAL
+    AI -->|"Persist generation provenance"| SUPA_CLIENT
 ```
 
-<details>
-<summary><strong>Repository code areas</strong></summary>
+**How a typical operation works**
 
-| Directory | Responsibility |
+1. **Authenticate** — Supabase Auth establishes the user's session.
+2. **Authorize** — application-level checks verify administrator membership.
+3. **Execute** — Next.js server actions perform the requested business operation.
+4. **Protect** — PostgreSQL RLS independently enforces organization-level data access.
+5. **Persist** — the Supabase client reads or writes the relevant records.
+
+**Separate public access path:** The showcase calls `get_public_showcase_data()` through the public Supabase RPC. This is intentionally separate from the administrator authorization flow. Its current response includes identifiable creator and outreach information, so public exposure requires explicit privacy and consent consideration.
+
+**AI execution path:** The AI orchestrator prepares a context-aware prompt, routes the request to the configured provider, and records generation provenance. AI-generated messages remain subject to human review; the system does not independently approve or send them.
+
+---
+
+### 03 — Repository Codebase
+
+<sub>PROJECT STRUCTURE · RESPONSIBILITY MAP</sub>
+
+The repository is organized around application routes, reusable interface components, server-side business logic, integrations and database infrastructure.
+
+```text
+CogniFlow/
+│
+├── app/                         # Application routes and layouts
+│
+├── components/                  # Reusable UI and dashboard components
+│
+├── lib/
+│   ├── actions/                 # Server-side business operations
+│   ├── ai/                      # AI prompts and provider routing
+│   └── supabase/                # Supabase browser/server clients
+│
+├── supabase/
+│   ├── migrations/              # Schema, RLS, triggers and RPC
+│   ├── seed_admin_provisioning.sql
+│   └── reset_operational_data.sql
+│
+├── tests/                       # Automated Node.js test suites
+│
+├── docs/                        # Engineering documentation and assets
+│
+├── proxy.ts                     # Request/session proxy
+├── package.json                 # Dependencies and project scripts
+└── README.md
+```
+
+| Code area | Architectural responsibility |
 |---|---|
-| [`app/`](./app/) | App Router pages, layouts, loading states, and route groups. |
-| [`components/`](./components/) | Reusable layout, dashboard, and UI components. |
-| [`lib/actions/`](./lib/actions/) | Server actions for authentication, workspace, brands, influencers, campaigns, outreach, AI studio, and Excel import. |
-| [`lib/ai/`](./lib/ai/) | Prompt builder and AI provider router. |
-| [`lib/supabase/`](./lib/supabase/) | Cookie-aware server and browser Supabase clients. |
-| [`supabase/migrations/`](./supabase/migrations/) | PostgreSQL schema, triggers, RLS policies, and RPC migrations. |
-| [`tests/`](./tests/) | Node-based test suites. |
-| [`docs/`](./docs/) | Product, engineering documentation, and visual assets. |
+| `app/` | Route composition, layouts and page-level rendering. |
+| `components/` | Shared interface elements and feature components. |
+| `lib/actions/` | Server-side operations across brands, creators, campaigns, outreach, AI and imports. |
+| `lib/ai/` | Prompt construction, provider selection and fallback handling. |
+| `lib/supabase/` | Cookie-aware Supabase clients for browser and server contexts. |
+| `supabase/migrations/` | Database evolution, constraints, policies, triggers and RPC functions. |
+| `tests/` | Automated checks for application behavior and business rules. |
+| `docs/` | Supporting documentation and repository visual assets. |
 
-</details>
-
-<img src="./docs/assets/cogniflow-divider.svg" alt="" width="100%" />
+<sub>Configuration and environment-specific deployment values are intentionally kept outside the application source.</sub>
 
 ## Main Product Capabilities
 
