@@ -31,10 +31,7 @@
 
 AI assists with drafting outreach messages, while human administrators remain responsible for reviewing, approving, and manually sending every message.
 
-> [!WARNING]
-> **Public showcase disclosure:** The `/showcase` route is accessible without authentication. Its current `get_public_showcase_data()` `SECURITY DEFINER` RPC returns individual creator names, Instagram handles, profile URLs, brand associations, and individual outreach statuses and dates, in addition to aggregate metrics. **This is not an aggregate-only or private view.** Confirm authorization and consent before exposing real creator or client data.
 
-<img src="./docs/assets/cogniflow-divider.svg" alt="" width="100%" />
 
 ## Features
 
@@ -310,12 +307,7 @@ CogniFlow/
 
 These are implementation details, **not a claim of a completed independent security assessment**.
 
-> [!CAUTION]
-> **Public showcase exposure:** The `/showcase` page calls `get_public_showcase_data()` as `anon`. The RPC returns individual creator names, Instagram handles, profile URLs, brand associations, and individual outreach statuses and dates alongside aggregate metrics. Obtain client and creator consent before populating real data.
 
-See [`SECURITY.md`](./SECURITY.md) for vulnerability reporting and [`supabase/migrations/`](./supabase/migrations/) for the exact SQL policies and RPC definitions.
-
-<img src="./docs/assets/cogniflow-divider.svg" alt="" width="100%" />
 
 ## AI Providers
 
