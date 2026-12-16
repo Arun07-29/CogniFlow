@@ -7,6 +7,18 @@ export interface BrandLogoMeta {
 }
 
 const BRAND_LOGO_BY_KEY: Record<string, BrandLogoMeta> = {
+  "barsana-magic": {
+    src: "/brands/barsana-magic.png",
+    alt: "Barsana Magic logo",
+    bgClass: "bg-[#0c482c]",
+    imgClass: "object-contain",
+  },
+  barsana: {
+    src: "/brands/barsana-magic.png",
+    alt: "Barsana Magic logo",
+    bgClass: "bg-[#0c482c]",
+    imgClass: "object-contain",
+  },
   "la-glamor": {
     src: "/brands/la-glamor.png",
     alt: "LA GLAMOR logo",
