@@ -1,4 +1,12 @@
-import type { PublicShowcaseCounts } from "../types";
+export interface PublicShowcaseCounts {
+  total_creators: number;
+  total_brands: number;
+  total_campaigns: number;
+  active_campaigns: number;
+  completed_campaigns: number;
+  total_outreach_records: number;
+  completed_outreach_records: number;
+}
 
 const PUBLIC_SHOWCASE_COUNT_KEYS = [
   "total_creators",
